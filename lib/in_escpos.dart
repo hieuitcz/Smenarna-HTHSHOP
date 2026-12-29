@@ -171,8 +171,11 @@ List<DongPhieu> dongPhieuEscPos(DuLieu duLieu, GiaoDich giaoDich) {
   if (tt.thanhPhoChiNhanh.isNotEmpty) them(tt.thanhPhoChiNhanh);
   trong();
   them('-' * rongPhieuEscPos);
-  them(tieuDePhieu(giaoDich.loai), caoGapDoi: true);
-  them('číslo / No.: ${giaoDich.so}', dam: true, caoGapDoi: true);
+  // Tiêu đề + số hoá đơn để cỡ chữ thường cho cân phần còn lại
+  // của phiếu (anh báo 2 dòng này hơi to 29.12.2026); số hoá đơn
+  // vẫn đậm để dễ nhìn.
+  them(tieuDePhieu(giaoDich.loai));
+  them('číslo / No.: ${giaoDich.so}', dam: true);
   them('-' * rongPhieuEscPos);
   them('datum / date: ${ngayPhieu(giaoDich.ngay)}');
   them('čas / time: ${gioPhieu(giaoDich.ngay)}');

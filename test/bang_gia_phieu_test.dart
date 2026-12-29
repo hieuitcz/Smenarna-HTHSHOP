@@ -165,6 +165,15 @@ void main() {
     final chu = dong.map((d) => d.noiDung).join('\n');
     expect(chu, contains('Nákupní odpočet / Receipt - buy'));
     expect(chu, contains('číslo / No.: 32'));
+    // Tiêu đề + số hoá đơn cỡ thường, không cao gấp đôi (anh báo
+    // 2 dòng này hơi to); số hoá đơn vẫn đậm.
+    final dongTieuDe = dong.firstWhere(
+      (d) => d.noiDung == 'Nákupní odpočet / Receipt - buy',
+    );
+    final dongSo = dong.firstWhere((d) => d.noiDung == 'číslo / No.: 32');
+    expect(dongTieuDe.caoGapDoi, isFalse);
+    expect(dongSo.caoGapDoi, isFalse);
+    expect(dongSo.dam, isTrue);
     expect(chu, contains('1 EUR'));
     expect(chu, contains('1 100,00'));
     expect(chu, contains('Více na webu: www.cnb.cz/exchange'));
