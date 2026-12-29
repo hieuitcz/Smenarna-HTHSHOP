@@ -158,16 +158,17 @@ void main() {
     for (final d in dong) {
       expect(
         d.noiDung.length,
-        lessThanOrEqualTo(rongPhieuEscPos),
+        lessThanOrEqualTo(d.nho ? rongPhieuEscPosNho : rongPhieuEscPos),
         reason: d.noiDung,
       );
     }
-    // Điều khoản căn đều 2 mép: dòng đầu đoạn dài đủ 48 ký tự,
-    // không đậm.
+    // Điều khoản cỡ 6.5 (font B), căn đều 2 mép: dòng đầu đoạn
+    // dài đủ 64 ký tự, không đậm.
     final dongDieuKhoan = dong.firstWhere(
       (d) => d.noiDung.startsWith('1.') && d.noiDung.contains('Zákazník'),
     );
-    expect(dongDieuKhoan.noiDung.length, rongPhieuEscPos);
+    expect(dongDieuKhoan.noiDung.length, rongPhieuEscPosNho);
+    expect(dongDieuKhoan.nho, isTrue);
     expect(dongDieuKhoan.dam, isFalse);
     expect(canDeuHaiBen('a bb ccc', 12).length, 12);
     expect(canDeuHaiBen('mot', 20), 'mot');

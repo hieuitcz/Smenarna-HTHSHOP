@@ -199,8 +199,8 @@ Future<Uint8List> vePhieuPdf(DuLieu duLieu, GiaoDich giaoDich) async {
     child: pw.Text(
       chu,
       textAlign: pw.TextAlign.justify,
-      // Điều khoản cỡ vừa đọc, giãn dòng thoáng như phiếu mẫu.
-      style: const pw.TextStyle(fontSize: 7.5, lineSpacing: 2.5),
+      // Điều khoản cỡ 6.5 (anh chốt 29.12.2026), giãn dòng thoáng.
+      style: const pw.TextStyle(fontSize: 6.5, lineSpacing: 2.5),
     ),
   );
   pw.Widget oBang(

@@ -21,6 +21,9 @@ import 'mo_hinh.dart';
 /// Bề rộng phiếu font A khổ 80mm: 48 ký tự/dòng.
 const int rongPhieuEscPos = 48;
 
+/// Bề rộng font B (điều khoản cỡ 6.5 so với thân 8.5): 64 ký tự.
+const int rongPhieuEscPosNho = 64;
+
 const int _esc = 0x1B;
 const int _fs = 0x1C;
 const int _gs = 0x1D;
@@ -107,7 +110,14 @@ class DongPhieu {
   final bool dam;
   final bool caoGapDoi;
 
-  const DongPhieu(this.noiDung, {this.dam = false, this.caoGapDoi = false});
+  /// true = font B nhỏ (điều khoản cỡ 6.5, thân phiếu 8.5).
+  final bool nho;
+  const DongPhieu(
+    this.noiDung, {
+    this.dam = false,
+    this.caoGapDoi = false,
+    this.nho = false,
+  });
 }
 
 String _canGiua(String s, [int rong = rongPhieuEscPos]) {
@@ -177,20 +187,24 @@ String canDeuHaiBen(String dong, int rong) {
 List<DongPhieu> dongPhieuEscPos(DuLieu duLieu, GiaoDich giaoDich) {
   final tt = duLieu.thongTinPhieu;
   final dong = <DongPhieu>[];
-  void them(String s, {bool dam = false, bool caoGapDoi = false}) =>
-      dong.add(DongPhieu(s, dam: dam, caoGapDoi: caoGapDoi));
+  void them(
+    String s, {
+    bool dam = false,
+    bool caoGapDoi = false,
+    bool nho = false,
+  }) => dong.add(DongPhieu(s, dam: dam, caoGapDoi: caoGapDoi, nho: nho));
   void trong() => them('');
 
-  // Đoạn khiếu nại/điều khoản in cỡ chữ thường như phiếu mẫu
-  // FORTIA, không đậm, căn đều 2 mép (anh in thử 29.12.2026:
-  // font B nhỏ/dày/dòng sát khó đọc) — trừ dòng cuối mỗi đoạn.
+  // Đoạn khiếu nại/điều khoản cỡ 6.5 (font B, thân phiếu 8.5),
+  // không đậm, căn đều 2 mép, giãn dòng 38 thoáng (anh chốt
+  // 29.12.2026) — trừ dòng cuối mỗi đoạn.
   void doan(String s) {
-    final cacDong = ngatDong48(s);
+    final cacDong = ngatDong48(s, rongPhieuEscPosNho);
     for (var i = 0; i < cacDong.length; i++) {
       final d = i < cacDong.length - 1
-          ? canDeuHaiBen(cacDong[i], rongPhieuEscPos)
+          ? canDeuHaiBen(cacDong[i], rongPhieuEscPosNho)
           : cacDong[i];
-      them(d);
+      them(d, nho: true);
     }
     trong();
   }
@@ -281,12 +295,18 @@ List<DongPhieu> dongPhieuEscPos(DuLieu duLieu, GiaoDich giaoDich) {
   for (final muc in dieuKhoanSec) {
     doan(muc);
   }
-  them(_canGiua('Více na webu: www.cnb.cz/exchange'));
+  them(
+    _canGiua('Více na webu: www.cnb.cz/exchange', rongPhieuEscPosNho),
+    nho: true,
+  );
   trong();
   for (final muc in dieuKhoanAnh) {
     doan(muc);
   }
-  them(_canGiua('More on the website: www.cnb.cz/exchange'));
+  them(
+    _canGiua('More on the website: www.cnb.cz/exchange', rongPhieuEscPosNho),
+    nho: true,
+  );
   trong();
   them('vystavil / cashier: ${tenCashier(duLieu, giaoDich)}');
   return dong;
@@ -308,11 +328,12 @@ List<int> escPosTuDongPhieu(List<DongPhieu> dong) {
   out.addAll([_esc, 0x33, 38]);
   for (final d in dong) {
     if (d.caoGapDoi) out.addAll([_esc, 0x21, 0x10]); // cao gấp đôi
+    if (d.nho) out.addAll([_esc, 0x21, 1]); // ESC ! 1: font B (6.5)
     if (d.dam) out.addAll([_esc, 0x45, 1]); // ESC E 1: đậm
     out.addAll(maHoaCp852(d.noiDung));
     out.addAll([0x0D, 0x0A]);
     if (d.dam) out.addAll([_esc, 0x45, 0]);
-    if (d.caoGapDoi) out.addAll([_esc, 0x21, 0]);
+    if (d.nho || d.caoGapDoi) out.addAll([_esc, 0x21, 0]);
   }
   out.addAll([_esc, 0x32]); // giãn dòng về mặc định
   out.addAll([0x0A, 0x0A, 0x0A]); // đẩy giấy rồi cắt
