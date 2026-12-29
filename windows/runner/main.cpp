@@ -27,10 +27,10 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   FlutterWindow window(project);
   Win32Window::Point origin(10, 10);
   Win32Window::Size size(1280, 720);
-  // Tiêu đề cửa sổ = tên shortcut ngoài màn hình: "Đổi Tiền Bảng Giá".
+  // Tiêu đề cửa sổ = tên shortcut ngoài màn hình: "Směnárna HTHSHOP".
   // Viết bằng \u (mã Unicode) thay vì gõ trực tiếp chữ có dấu để
   // trình biên dịch MSVC không đọc sai mã chữ trong file C++.
-  if (!window.Create(L"\u0110\u1ED5i Ti\u1EC1n B\u1EA3ng Gi\u00E1", origin, size)) {
+  if (!window.Create(L"Sm\u011Bn\u00E1rna HTHSHOP", origin, size)) {
     return EXIT_FAILURE;
   }
   window.SetQuitOnClose(true);

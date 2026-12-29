@@ -35,17 +35,17 @@ jobs:
         run: |
           choco install innosetup -y
           & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer.iss /DMyAppVersion="1.0.${{ github.run_number }}"
-          Copy-Item installer-output\DoiTienBangGia-Setup.exe DoiTienBangGia-Setup-1.0.${{ github.run_number }}.exe
-          Copy-Item installer-output\DoiTienBangGia-Setup.exe DoiTienBangGia-Setup-windows-${{ github.run_number }}.exe
+          Copy-Item installer-output\SmenarnaHTHSHOP-Setup.exe SmenarnaHTHSHOP-Setup-1.0.${{ github.run_number }}.exe
+          Copy-Item installer-output\SmenarnaHTHSHOP-Setup.exe SmenarnaHTHSHOP-Setup-windows-${{ github.run_number }}.exe
       - name: Dong goi ban release
         shell: pwsh
         run: |
-          Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath DoiTienBangGia-1.0.${{ github.run_number }}.zip
+          Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath SmenarnaHTHSHOP-1.0.${{ github.run_number }}.zip
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: windows-${{ github.run_number }}
-          name: Doi Tien Bang Gia 1.0.${{ github.run_number }}
+          name: Smenarna HTHSHOP 1.0.${{ github.run_number }}
           files: |
-            DoiTienBangGia-1.0.${{ github.run_number }}.zip
-            DoiTienBangGia-Setup-1.0.${{ github.run_number }}.exe
-            DoiTienBangGia-Setup-windows-${{ github.run_number }}.exe
+            SmenarnaHTHSHOP-1.0.${{ github.run_number }}.zip
+            SmenarnaHTHSHOP-Setup-1.0.${{ github.run_number }}.exe
+            SmenarnaHTHSHOP-Setup-windows-${{ github.run_number }}.exe

@@ -68,7 +68,7 @@ class UngDung extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Đổi Tiền Bảng Giá',
+      title: 'Směnárna HTHSHOP',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: iosIndigo),
@@ -544,8 +544,8 @@ class _ManHinhChinhState extends State<ManHinhChinh>
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text(
-                              'Đổi Tiền Bảng Giá',
+                            Text(
+                              'Směnárna ${_dk.duLieu.thongTinPhieu.congTy}',
                               style: TextStyle(
                                 fontSize: 20,
                                 fontWeight: FontWeight.bold,
@@ -859,9 +859,9 @@ class _ManHinhChinhState extends State<ManHinhChinh>
                   // Tiêu đề đầu app: chỉ tên quầy "Směnárna — Tên cửa
                   // hàng", không hiện "Đổi tiền by Hiếu Lê" nữa.
                   child: Text(
-                    duLieu.tenCuaHang.isEmpty
-                        ? 'Směnárna — chưa đặt tên'
-                        : 'Směnárna — ${duLieu.tenCuaHang}',
+                    duLieu.thongTinPhieu.congTy.trim().isEmpty
+                        ? 'Směnárna'
+                        : 'Směnárna ${duLieu.thongTinPhieu.congTy.trim()}',
                     style: const TextStyle(
                       fontSize: 17,
                       fontWeight: FontWeight.bold,

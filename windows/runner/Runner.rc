@@ -90,12 +90,12 @@ BEGIN
         BLOCK "040904e4"
         BEGIN
             VALUE "CompanyName", "com.hieule" "\0"
-            VALUE "FileDescription", "Doi Tien Bang Gia" "\0"
+            VALUE "FileDescription", "Smenarna HTHSHOP" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "doi_tien_bang_gia" "\0"
+            VALUE "InternalName", "smenarna_hthshop" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 com.hieule. All rights reserved." "\0"
-            VALUE "OriginalFilename", "doi_tien_bang_gia.exe" "\0"
-            VALUE "ProductName", "Doi Tien Bang Gia" "\0"
+            VALUE "OriginalFilename", "smenarna_hthshop.exe" "\0"
+            VALUE "ProductName", "Smenarna HTHSHOP" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

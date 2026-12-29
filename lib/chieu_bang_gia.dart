@@ -55,7 +55,7 @@ class DieuKhienChieu {
 
 // ---------- Khởi động cùng Windows (registry HKCU\...\Run) ----------
 
-const String _tenGiaTriKhoiDong = 'DoiTienBangGia';
+const String _tenGiaTriKhoiDong = 'SmenarnaHTHSHOP';
 const String _khoaRun = r'HKCU\Software\Microsoft\Windows\CurrentVersion\Run';
 
 Future<bool> _chayReg(List<String> thamSo) async {

@@ -1,28 +1,28 @@
-; Bộ cài đặt Đổi Tiền Bảng Giá (app đổi tiền Směnárna, Flutter Windows).
+; Bộ cài đặt Směnárna HTHSHOP (app đổi tiền Směnárna, Flutter Windows).
 ; Biên dịch bằng Inno Setup 6 trên CI Windows (xem
 ; .github/workflows/build-windows.yml): iscc installer.iss
 ; Cài bundle Windows (build\windows\x64\runner\Release) vào
-; {autopf}\Doi Tien Bang Gia, tạo shortcut ngoài desktop tên
-; "Đổi Tiền Bảng Giá" + shortcut Start Menu, có uninstaller.
+; {autopf}\Smenarna HTHSHOP, tạo shortcut ngoài desktop tên
+; "Směnárna HTHSHOP" + shortcut Start Menu, có uninstaller.
 ; Không cần quyền admin (cài cho user hiện tại).
 
-#define MyAppName "Đổi Tiền Bảng Giá"
+#define MyAppName "Směnárna HTHSHOP"
 ; CI truyền /DMyAppVersion="1.0.<số bản>" để version bộ cài đếm theo
 ; số bản; build tay không truyền thì giữ 1.0.0.
 #ifndef MyAppVersion
 #define MyAppVersion "1.0.0"
 #endif
-#define MyAppExeName "doi_tien_bang_gia.exe"
+#define MyAppExeName "smenarna_hthshop.exe"
 
 [Setup]
 AppId={{E34364BA-35FE-4855-B838-8319D03EFE06}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 AppPublisher=Hiếu Lê
-DefaultDirName={autopf}\Doi Tien Bang Gia
+DefaultDirName={autopf}\Smenarna HTHSHOP
 DefaultGroupName={#MyAppName}
 OutputDir=installer-output
-OutputBaseFilename=DoiTienBangGia-Setup
+OutputBaseFilename=SmenarnaHTHSHOP-Setup
 SetupIconFile=windows\runner\resources\app_icon.ico
 Compression=lzma2
 SolidCompression=yes

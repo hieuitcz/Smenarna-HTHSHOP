@@ -1,4 +1,4 @@
-# Đổi Tiền Bảng Giá — Hiếu Lê
+# Směnárna HTHSHOP — Hiếu Lê
 
 App Windows gộp đổi tiền Směnárna + chiếu bảng giá lên tivi (màn phụ):
 sửa tỉ giá EUR/USD/GBP/CHF trong app là bảng tivi đổi ngay. Phiếu in

@@ -38,10 +38,10 @@ void main() {
   });
 
   group('releaseDownloadUrl', () {
-    test('Windows tải bộ cài .exe từ repo Doi-Tien-Bang-Gia', () {
+    test('Windows tải bộ cài .exe từ repo Smenarna-HTHSHOP', () {
       expect(
         releaseDownloadUrl('windows-16'),
-        'https://github.com/hieuitcz/Doi-Tien-Bang-Gia/releases/download/windows-16/DoiTienBangGia-Setup-windows-16.exe',
+        'https://github.com/hieuitcz/Smenarna-HTHSHOP/releases/download/windows-16/SmenarnaHTHSHOP-Setup-windows-16.exe',
       );
     });
   });
@@ -55,7 +55,7 @@ void main() {
       );
       expect(
         updateDownloadFileName(info),
-        'DoiTienBangGia-Setup-windows-16.exe',
+        'SmenarnaHTHSHOP-Setup-windows-16.exe',
       );
     });
   });
@@ -88,7 +88,10 @@ void main() {
       expect(info!.tag, 'windows-16');
       expect(info.number, 16);
       expect(info.downloadUrl, contains('windows-16'));
-      expect(info.downloadUrl, contains('DoiTienBangGia-Setup-windows-16.exe'));
+      expect(
+        info.downloadUrl,
+        contains('SmenarnaHTHSHOP-Setup-windows-16.exe'),
+      );
     });
 
     test('đã là bản mới nhất thì null', () async {
@@ -119,8 +122,8 @@ void main() {
     const feed = '''
 <?xml version="1.0" encoding="UTF-8"?>
 <feed xmlns="http://www.w3.org/2005/Atom">
-  <entry><link href="https://github.com/hieuitcz/Doi-Tien-Bang-Gia/releases/tag/windows-15"/></entry>
-  <entry><link href="https://github.com/hieuitcz/Doi-Tien-Bang-Gia/releases/tag/windows-16"/></entry>
+  <entry><link href="https://github.com/hieuitcz/Smenarna-HTHSHOP/releases/tag/windows-15"/></entry>
+  <entry><link href="https://github.com/hieuitcz/Smenarna-HTHSHOP/releases/tag/windows-16"/></entry>
 </feed>
 ''';
 
@@ -154,8 +157,8 @@ void main() {
           'application/atom+xml',
         );
         req.response.write(
-          '<feed><entry><link href="https://github.com/hieuitcz/Doi-Tien-Bang-Gia/releases/tag/windows-16"/></entry>'
-          '<entry><link href="https://github.com/hieuitcz/Doi-Tien-Bang-Gia/releases/tag/windows-15"/></entry></feed>',
+          '<feed><entry><link href="https://github.com/hieuitcz/Smenarna-HTHSHOP/releases/tag/windows-16"/></entry>'
+          '<entry><link href="https://github.com/hieuitcz/Smenarna-HTHSHOP/releases/tag/windows-15"/></entry></feed>',
         );
         await req.response.close();
       });
@@ -256,22 +259,25 @@ void main() {
       final file = await downloadUpdateFile(
         'http://127.0.0.1:${server.port}/real.exe',
         tmp,
-        fileName: 'DoiTienBangGia-Setup-windows-16.exe',
+        fileName: 'SmenarnaHTHSHOP-Setup-windows-16.exe',
       );
       expect(await file.readAsBytes(), [1, 2, 3, 4, 5]);
-      expect(file.path.endsWith('DoiTienBangGia-Setup-windows-16.exe'), isTrue);
+      expect(
+        file.path.endsWith('SmenarnaHTHSHOP-Setup-windows-16.exe'),
+        isTrue,
+      );
     });
   });
 
   group('updateLaunchScript: file .vbs chạy bộ cài ẩn', () {
     test('đường dẫn có khoảng trắng vẫn nằm nguyên trong dấu ngoặc kép', () {
       final script = updateLaunchScript(
-        r'C:\Users\Hieu Le\AppData\Local\Temp\DoiTienBangGia-Setup-windows-16.exe',
+        r'C:\Users\Hieu Le\AppData\Local\Temp\SmenarnaHTHSHOP-Setup-windows-16.exe',
       );
       expect(
         script,
         contains(
-          r'"""C:\Users\Hieu Le\AppData\Local\Temp\DoiTienBangGia-Setup-windows-16.exe"" /SILENT',
+          r'"""C:\Users\Hieu Le\AppData\Local\Temp\SmenarnaHTHSHOP-Setup-windows-16.exe"" /SILENT',
         ),
       );
       expect(script, contains('WScript.Sleep 3000'));

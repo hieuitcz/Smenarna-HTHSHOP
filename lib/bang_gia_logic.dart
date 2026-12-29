@@ -70,7 +70,9 @@ class AppSettings {
     final bg = duLieu.bangGia;
     return AppSettings(
       // Tên công ty + IČ dùng chung với đầu phiếu in (một chỗ nhập).
-      companyName: duLieu.thongTinPhieu.congTy,
+      companyName: duLieu.thongTinPhieu.congTy.trim().isEmpty
+          ? 'Směnárna'
+          : 'Směnárna ${duLieu.thongTinPhieu.congTy.trim()}',
       companyId: duLieu.thongTinPhieu.maSoThue,
       website: bg.trangWeb,
       headerLeft: bg.chuTrai,

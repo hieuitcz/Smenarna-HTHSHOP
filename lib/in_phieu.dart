@@ -233,7 +233,8 @@ Future<Uint8List> vePhieuPdf(DuLieu duLieu, GiaoDich giaoDich) async {
           if (tt.thanhPhoCongTy.isNotEmpty) dongTrai(tt.thanhPhoCongTy),
           if (tt.maSoThue.isNotEmpty) dongTrai('IČ/ID: ${tt.maSoThue}'),
           pw.SizedBox(height: 8),
-          if (tt.chiNhanh.isNotEmpty) dongTrai(tt.chiNhanh),
+          // Dòng chi nhánh tự theo tên công ty trong Cài đặt.
+          if (tt.congTy.isNotEmpty) dongTrai('Směnárna ${tt.congTy}'),
           if (tt.diaChiChiNhanh.isNotEmpty) dongTrai(tt.diaChiChiNhanh),
           if (tt.thanhPhoChiNhanh.isNotEmpty) dongTrai(tt.thanhPhoChiNhanh),
           pw.SizedBox(height: 10),

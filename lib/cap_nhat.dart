@@ -1,4 +1,4 @@
-// Tự động cập nhật app từ GitHub Releases (repo Doi-Tien-Bang-Gia, public).
+// Tự động cập nhật app từ GitHub Releases (repo Smenarna-HTHSHOP, public).
 // Windows: kiểm tra tag windows-N mới nhất, tải bộ cài .exe rồi chạy
 // silent, app tự mở lại sau khi cài xong (xem [Run] trong installer.iss).
 //
@@ -22,7 +22,7 @@ import 'windows_cert_store.dart';
 import 'windows_http.dart';
 
 const String kUpdateRepoOwner = 'hieuitcz';
-const String kUpdateRepoName = 'Doi-Tien-Bang-Gia';
+const String kUpdateRepoName = 'Smenarna-HTHSHOP';
 
 /// Tiền tố tag của bản Windows.
 const String kWindowsPrefix = 'windows-';
@@ -99,7 +99,7 @@ int? latestReleaseNumber(List<dynamic> releasesJson, String prefix) {
 }
 
 /// Tên file bộ cài của 1 tag (theo đúng quy ước của workflow CI).
-String _assetFileName(String tag) => 'DoiTienBangGia-Setup-$tag.exe';
+String _assetFileName(String tag) => 'SmenarnaHTHSHOP-Setup-$tag.exe';
 
 /// Link tải trực tiếp bộ cài của 1 tag.
 String releaseDownloadUrl(String tag) {
@@ -108,7 +108,7 @@ String releaseDownloadUrl(String tag) {
   return '$base/${_assetFileName(tag)}';
 }
 
-/// Tên file để lưu bản tải về (vd DoiTienBangGia-Setup-windows-16.exe):
+/// Tên file để lưu bản tải về (vd SmenarnaHTHSHOP-Setup-windows-16.exe):
 /// lấy từ tag, KHÔNG lấy từ cuối link tải.
 String updateDownloadFileName(UpdateInfo info) => _assetFileName(info.tag);
 

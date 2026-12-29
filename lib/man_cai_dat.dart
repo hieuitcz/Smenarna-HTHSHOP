@@ -51,7 +51,6 @@ class _ManCaiDatState extends State<ManCaiDat> {
   late final TextEditingController _phDiaChiCongTy;
   late final TextEditingController _phThanhPhoCongTy;
   late final TextEditingController _phMaSoThue;
-  late final TextEditingController _phChiNhanh;
   late final TextEditingController _phDiaChiChiNhanh;
   late final TextEditingController _phThanhPhoChiNhanh;
   late final TextEditingController _phGioMoCua;
@@ -79,7 +78,6 @@ class _ManCaiDatState extends State<ManCaiDat> {
     _phDiaChiCongTy = TextEditingController(text: tt.diaChiCongTy);
     _phThanhPhoCongTy = TextEditingController(text: tt.thanhPhoCongTy);
     _phMaSoThue = TextEditingController(text: tt.maSoThue);
-    _phChiNhanh = TextEditingController(text: tt.chiNhanh);
     _phDiaChiChiNhanh = TextEditingController(text: tt.diaChiChiNhanh);
     _phThanhPhoChiNhanh = TextEditingController(text: tt.thanhPhoChiNhanh);
     _phGioMoCua = TextEditingController(text: tt.gioMoCua);
@@ -101,7 +99,6 @@ class _ManCaiDatState extends State<ManCaiDat> {
       _phDiaChiCongTy,
       _phThanhPhoCongTy,
       _phMaSoThue,
-      _phChiNhanh,
       _phDiaChiChiNhanh,
       _phThanhPhoChiNhanh,
       _phGioMoCua,
@@ -575,8 +572,6 @@ class _ManCaiDatState extends State<ManCaiDat> {
                   controller: _phMaSoThue,
                 ),
                 const SizedBox(height: 10),
-                SheetField(label: 'Chi nhánh', controller: _phChiNhanh),
-                const SizedBox(height: 10),
                 SheetField(
                   label: 'Địa chỉ chi nhánh',
                   controller: _phDiaChiChiNhanh,
@@ -602,7 +597,6 @@ class _ManCaiDatState extends State<ManCaiDat> {
                         diaChiCongTy: _phDiaChiCongTy.text.trim(),
                         thanhPhoCongTy: _phThanhPhoCongTy.text.trim(),
                         maSoThue: _phMaSoThue.text.trim(),
-                        chiNhanh: _phChiNhanh.text.trim(),
                         diaChiChiNhanh: _phDiaChiChiNhanh.text.trim(),
                         thanhPhoChiNhanh: _phThanhPhoChiNhanh.text.trim(),
                         gioMoCua: _phGioMoCua.text.trim(),
@@ -667,7 +661,7 @@ class _ManCaiDatState extends State<ManCaiDat> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Đổi Tiền Bảng Giá — Hiếu Lê — phiên bản $phienBanApp',
+                  'Směnárna ${_dk.duLieu.thongTinPhieu.congTy} — phiên bản $phienBanApp',
                   style: const TextStyle(fontSize: 14),
                 ),
                 const SizedBox(height: 4),
