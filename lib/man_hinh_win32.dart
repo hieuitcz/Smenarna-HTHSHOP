@@ -499,9 +499,14 @@ Future<bool> doiCuaSoToiKhung(Rect dich) async {
         1,
       );
       _showWindow(hwnd, _swShow);
-      // HWND_TOPMOST (-1), SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE:
-      // giữ bảng trên cùng ổn định, không giành focus màn chính.
-      _setWindowPos(hwnd, -1, 0, 0, 0, 0, 0x0002 | 0x0001 | 0x0010);
+      // KHÔNG topmost: cửa sổ không khung phủ khít tuyệt đối màn
+      // hình + topmost kích hoạt chế độ fullscreen độc lập của
+      // Windows/driver máy POS GoPOS, hình hiện vài giây rồi đen
+      // lặp (Xiaomi 29.12.2026, log đúng khung, tiến trình không
+      // crash). Slide Bảng Giá chiếu đúng cũng không topmost.
+      // HWND_TOP (0), SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE: đưa
+      // lên trước 1 lần, không giành focus màn chính.
+      _setWindowPos(hwnd, 0, 0, 0, 0, 0, 0x0002 | 0x0001 | 0x0010);
       await Future.delayed(const Duration(milliseconds: 300));
       final hienTai = await docKhungCuaSo();
       if (hienTai != null && khungKhop(hienTai, dich)) return true;

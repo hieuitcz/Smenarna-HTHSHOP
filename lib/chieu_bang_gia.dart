@@ -235,8 +235,17 @@ Future<Rect?> datCuaSoBangGia(String manChieu) async {
       final cacMan = await docDanhSachManHinh();
       if (cacMan.isNotEmpty) {
         final man = cacMan[chonManChieu(cacMan, manChieu)];
-        khungDich = man.rect;
-        daDoi = await doiCuaSoToiKhung(man.rect);
+        // Chừa 1px ở đáy: cửa sổ phủ khít tuyệt đối 1366x768 bị
+        // Windows/driver coi là fullscreen độc lập, máy POS GoPOS
+        // + tivi Xiaomi hiện vài giây rồi đen lặp. Thiếu 1px
+        // không nhìn thấy, nền dưới cùng màu bảng.
+        khungDich = Rect.fromLTWH(
+          man.rect.left,
+          man.rect.top,
+          man.rect.width,
+          man.rect.height - 1,
+        );
+        daDoi = await doiCuaSoToiKhung(khungDich);
       }
     }
     if (!daDoi) {
@@ -281,12 +290,20 @@ class _ManBangGiaState extends State<ManBangGia> {
   int _lechLienTiep = 0;
   int _soLanSuaKhung = 0;
   int _phutCu = -1;
+  bool _nhipVe = false;
 
   @override
   void initState() {
     super.initState();
     _docLai();
     _henGio = Timer.periodic(const Duration(seconds: 1), (_) => _docLai());
+    // Nhịp vẽ nhẹ 2 giây/lần: hình tĩnh tuyệt đối lâu không có
+    // khung hình mới làm một số driver/tivi HDMI tắt hình rồi
+    // bắt tay lại (hiện vài giây, đen, lặp). Chấm 2px ở góc đổi
+    // độ mờ mỗi nhịp để ép trình bày khung mới, mắt không thấy.
+    Timer.periodic(const Duration(seconds: 2), (_) {
+      if (mounted) setState(() => _nhipVe = !_nhipVe);
+    });
     // Đặt cửa sổ MỘT lần duy nhất tại đây (main không gọi nữa —
     // trước đây đặt 2 lần: main + watchdog tick đầu, gây chớp).
     // Chờ vẽ xong khung đầu + HDMI ổn định rồi mới dời sang tivi.
@@ -377,9 +394,26 @@ class _ManBangGiaState extends State<ManBangGia> {
             }
             return KeyEventResult.ignored;
           },
-          child: RateBoard(
-            settings: AppSettings.tuDuLieu(_duLieu),
-            date: DateTime.now(),
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: RateBoard(
+                  settings: AppSettings.tuDuLieu(_duLieu),
+                  date: DateTime.now(),
+                ),
+              ),
+              Positioned(
+                right: 0,
+                bottom: 0,
+                child: Container(
+                  width: 2,
+                  height: 2,
+                  color: _nhipVe
+                      ? const Color(0x01000000)
+                      : const Color(0x02000000),
+                ),
+              ),
+            ],
           ),
         ),
       ),
