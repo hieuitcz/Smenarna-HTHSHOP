@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:doi_tien_bang_gia/bang_gia_logic.dart';
+import 'package:doi_tien_bang_gia/in_escpos.dart';
 import 'package:doi_tien_bang_gia/in_phieu.dart';
 import 'package:doi_tien_bang_gia/kho_du_lieu.dart';
 import 'package:doi_tien_bang_gia/mo_hinh.dart';
@@ -139,4 +140,65 @@ void main() {
       expect(soTrang, greaterThanOrEqualTo(2));
     },
   );
+
+  test('ESC/POS: phiếu đủ Séc + Anh + cashier, dòng <= 48 ký tự', () {
+    final duLieu = DuLieu.macDinh()..nhanVien = 'Monika';
+    final dong = dongPhieuEscPos(
+      duLieu,
+      GiaoDich(
+        so: 32,
+        ngay: DateTime(2026, 12, 27, 11, 3, 2),
+        loai: 'MUA',
+        dong: const [
+          DongGiaoDich(tien: 'EUR', soTien: 50, tyGia: 22, tyGiaMua: 22),
+        ],
+        nhanVien: '',
+      ),
+    );
+    for (final d in dong) {
+      expect(
+        d.noiDung.length,
+        lessThanOrEqualTo(rongPhieuEscPos),
+        reason: d.noiDung,
+      );
+    }
+    final chu = dong.map((d) => d.noiDung).join('\n');
+    expect(chu, contains('Nákupní odpočet / Receipt - buy'));
+    expect(chu, contains('číslo / No.: 32'));
+    expect(chu, contains('1 EUR'));
+    expect(chu, contains('1 100,00'));
+    expect(chu, contains('Více na webu: www.cnb.cz/exchange'));
+    expect(chu, contains('1. The Customer may withdraw'));
+    expect(chu, contains('6. The Customer withdraws'));
+    expect(chu, contains('More on the website: www.cnb.cz/exchange'));
+    expect(chu, contains('vystavil / cashier: Monika'));
+    // Thứ tự: Séc trước, Anh sau, cashier cuối cùng.
+    expect(
+      chu.indexOf('Více na webu'),
+      lessThan(chu.indexOf('1. The Customer')),
+    );
+    expect(
+      chu.indexOf('More on the website'),
+      lessThan(chu.indexOf('vystavil / cashier')),
+    );
+  });
+
+  test('ESC/POS: mã CP852 dấu Séc + lệnh khởi tạo/cắt giấy', () {
+    expect(maHoaCp852('č'), [0x9F]);
+    expect(maHoaCp852('ěščřžýáíéů'), [
+      0xD8,
+      0xE7,
+      0x9F,
+      0xFD,
+      0xA7,
+      0xEC,
+      0xA0,
+      0xA1,
+      0x82,
+      0x85,
+    ]);
+    final bytes = escPosTuDongPhieu(const [DongPhieu('čistá částka')]);
+    expect(bytes.sublist(0, 5), [0x1B, 0x40, 0x1B, 0x74, 18]);
+    expect(bytes.sublist(bytes.length - 4), [0x1D, 0x56, 65, 0]);
+  });
 }

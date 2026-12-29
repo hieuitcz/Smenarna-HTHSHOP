@@ -7,7 +7,6 @@ import 'package:flutter/material.dart';
 import 'dieu_khien.dart';
 import 'dinh_dang.dart';
 import 'ho_tro_ui.dart';
-import 'in_phieu.dart';
 import 'in_tu_dong.dart';
 import 'ios_theme.dart';
 import 'mo_hinh.dart';
@@ -320,11 +319,10 @@ class _ManQuyState extends State<ManQuy> {
             onPressed: () async {
               Navigator.pop(ctx);
               try {
-                await inPdfTuDong(
+                await inPhieuTuDong(
                   context: context,
                   dieuKhien: _dk,
-                  taoPdf: (format) => vePhieuPdf(_dk.duLieu, g),
-                  tenTaiLieu: 'Phieu ${g.soHieu}',
+                  giaoDich: g,
                 );
               } catch (e) {
                 if (mounted)

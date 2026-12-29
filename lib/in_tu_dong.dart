@@ -14,7 +14,9 @@ import 'package:printing/printing.dart';
 
 import 'dieu_khien.dart';
 import 'ho_tro_ui.dart';
+import 'in_escpos.dart';
 import 'in_phieu.dart';
+import 'mo_hinh.dart';
 import 'ios_theme.dart';
 
 /// Hiện sheet chọn máy in trong app (tái dùng đúng giao diện sheet
@@ -100,6 +102,7 @@ Future<bool> inPdfTuDong({
       onLayout: taoPdf,
       name: tenTaiLieu,
     );
+    // (inPhieuTuDong ở dưới ưu tiên ESC/POS, lỗi mới về đường này)
     if (!ok && context.mounted) {
       hienThongBao(context, 'In không thành công, thử lại.', loi: true);
     }
@@ -110,4 +113,34 @@ Future<bool> inPdfTuDong({
     }
     return false;
   }
+}
+
+/// In phiếu giao dịch: ưu tiên ESC/POS trực tiếp cho nét (như
+/// app POS), máy in không nhận / gửi lỗi thì tự về in PDF như cũ.
+/// Chưa chọn máy in mặc định thì đi đường PDF để app hỏi chọn 1
+/// lần rồi lưu lại (lần sau in ESC/POS thẳng).
+Future<bool> inPhieuTuDong({
+  required BuildContext context,
+  required DieuKhien dieuKhien,
+  required GiaoDich giaoDich,
+}) async {
+  try {
+    final mayIn = await timMayInMacDinh(dieuKhien.duLieu.mayInUrl);
+    if (mayIn != null) {
+      final ok = inEscPosTrucTiep(
+        tenMayIn: mayIn.name,
+        duLieu: escPosTuDongPhieu(dongPhieuEscPos(dieuKhien.duLieu, giaoDich)),
+      );
+      if (ok) return true;
+    }
+  } catch (_) {
+    // Rơi xuống in PDF bên dưới.
+  }
+  if (!context.mounted) return false;
+  return inPdfTuDong(
+    context: context,
+    dieuKhien: dieuKhien,
+    taoPdf: (format) => vePhieuPdf(dieuKhien.duLieu, giaoDich),
+    tenTaiLieu: 'Phieu ${giaoDich.soHieu}',
+  );
 }

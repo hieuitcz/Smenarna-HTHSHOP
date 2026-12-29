@@ -9,7 +9,6 @@ import 'anh_tien_mau.dart';
 import 'dieu_khien.dart';
 import 'dinh_dang.dart';
 import 'ho_tro_ui.dart';
-import 'in_phieu.dart';
 import 'in_tu_dong.dart';
 import 'ios_theme.dart';
 import 'mo_hinh.dart';
@@ -237,11 +236,10 @@ class _ManDoiTienState extends State<ManDoiTien> {
     var inLoi = '';
     var daIn = true;
     try {
-      daIn = await inPdfTuDong(
+      daIn = await inPhieuTuDong(
         context: context,
         dieuKhien: _dk,
-        taoPdf: (format) => vePhieuPdf(_dk.duLieu, giaoDich),
-        tenTaiLieu: 'Phieu ${giaoDich.soHieu}',
+        giaoDich: giaoDich,
       );
     } catch (e) {
       inLoi = 'In phiếu lỗi: $e';

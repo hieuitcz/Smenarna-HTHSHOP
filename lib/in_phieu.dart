@@ -138,11 +138,11 @@ double tinhZaokrouhleni(GiaoDich giaoDich) {
 }
 
 /// Điều khoản trên phiếu — chép đúng mẫu FORTIA anh gửi 29.12.2026.
-const String _khieuNaiSec =
+const String khieuNaiSec =
     'Klient má právo podat návrh na mimosoudní řešení sporu vzniklého z finanční služby Kanceláři finančního arbitra (adresa: Legerova 1581/69, 110 00 Praha 1, www.finarbitr.cz), nebo stížnost u České národní banky (ČNB) (adresa: Na Příkopě 864/28, 115 03 Praha 1, www.cnb.cz).';
-const String _khieuNaiAnh =
+const String khieuNaiAnh =
     'The client has the right to submit proposal to solve the conflict incurred by the financial services to the Office of Financial Arbiter (address: Legerova 1581/69, 110 00 Praha 1, www.finarbitr.cz), or submit a complaint to Czech National Bank (CNB) (address: Na Příkopě 864/28, 115 03 Praha 1, www.cnb.cz).';
-const List<String> _dieuKhoanSec = [
+const List<String> dieuKhoanSec = [
   '1. Zákazník může od smlouvy o směnárenském obchodu (dále jen smlouvy) odstoupit do 3 hodin od provedení obchodu, a to v této provozovně a v celém rozsahu smlouvy.',
   '2. Přesahuje-li částka složená zákazníkem k provedení směny částku odpovídající 1000 EUR, může zákazník odstoupit od smlouvy podle bodu 1 v rozsahu, v němž jím složená částka odpovídá částce 1000 EUR.',
   '3. Lhůta podle bodu 1 běží pouze během provozní doby této provozovny. Je-li tato lhůta přerušena, neskončí dříve než 30 minut od okamžiku, kdy začala znovu běžet.',
@@ -150,7 +150,7 @@ const List<String> _dieuKhoanSec = [
   '5. Brání-li zákazníkovi v odstoupení od smlouvy překážka na straně provozovatele nebo byl-li provozovatelem uveden v omyl nebo jej provozovatel neinformoval o právu odstoupit od smlouvy, může od smlouvy odstoupit ve lhůtě 6 měsíců ode dne provedení směnárenského obchodu, a to i v jiné provozovně provozovatele.',
   '6. Zákazník odstoupí od směnárenského obchodu tím, že v provozovně, kde byl obchod proveden, osobně projeví vůli od obchodu odstoupit a vrátí peněžní prostředky, které mu byly původně vyplacené, případně jejich vrácení nabídne a provozovatel je nepřijme. Vznikají-li pochybnosti ohledně odstoupeného směnárenského obchodu, provozovatel může požadovat doklad o tomto obchodu.',
 ];
-const List<String> _dieuKhoanAnh = [
+const List<String> dieuKhoanAnh = [
   '1. The Customer may withdraw from the Foreign Exchange Contract (hereinafter referred to as the "Contract") within 3 hours following the execution of the transaction, at this facility and in the entirety of the Contract.',
   '2. Where the amount deposited by the Customer for the execution of the transaction exceeds the amount of EUR 1000, the Customer may withdraw from the Contract in accordance with Point 1 to the extent in which the amount deposited corresponds to the amount of EUR 1000.',
   '3. The period referred to in Point 1 shall only run during the opening hours of this facility. Should this period be interrupted, it shall not end earlier than 30 minutes after it started running again.',
@@ -372,13 +372,13 @@ Future<Uint8List> vePhieuPdf(DuLieu duLieu, GiaoDich giaoDich) async {
         if (tt.email.isNotEmpty) dongGiua('e-mail: ${tt.email}'),
         if (tt.dienThoai.isNotEmpty) dongGiua('tel.: ${tt.dienThoai}'),
         pw.SizedBox(height: 6),
-        doanVan(_khieuNaiSec),
-        doanVan(_khieuNaiAnh),
+        doanVan(khieuNaiSec),
+        doanVan(khieuNaiAnh),
         pw.SizedBox(height: 4),
-        for (final muc in _dieuKhoanSec) doanVan(muc),
+        for (final muc in dieuKhoanSec) doanVan(muc),
         dongGiua('Více na webu: www.cnb.cz/exchange', co: 8),
         pw.SizedBox(height: 4),
-        for (final muc in _dieuKhoanAnh) doanVan(muc),
+        for (final muc in dieuKhoanAnh) doanVan(muc),
         dongGiua('More on the website: www.cnb.cz/exchange', co: 8),
         pw.SizedBox(height: 10),
         dongTrai('vystavil / cashier: ${tenCashier(duLieu, giaoDich)}', co: 9),
