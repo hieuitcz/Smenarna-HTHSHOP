@@ -194,29 +194,34 @@ class ManChinh extends StatelessWidget {
                             ),
                           ),
                           const SizedBox(height: 10),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: [
-                              SizedBox(
-                                width: 220,
-                                child: _oQuy(
-                                  'Kč',
-                                  dinhDangKc(duLieu.quy['Kc'] ?? 0),
-                                ),
-                              ),
-                              for (final tien in duLieu.cacMaTien)
-                                SizedBox(
-                                  width: 220,
-                                  child: _oQuy(
+                          // Lưới ô quỹ 2 cột (3 cột khi thẻ rộng):
+                          // trước đây mỗi ô cố định 220px trong thẻ
+                          // nửa màn nên xếp thành 1 cột dọc dài xấu.
+                          LayoutBuilder(
+                            builder: (context, rangBuoc) {
+                              final soCot = rangBuoc.maxWidth >= 520 ? 3 : 2;
+                              final rongO =
+                                  (rangBuoc.maxWidth - 8 * (soCot - 1)) / soCot;
+                              final cacO = <Widget>[
+                                _oQuy('Kč', dinhDangKc(duLieu.quy['Kc'] ?? 0)),
+                                for (final tien in duLieu.cacMaTien)
+                                  _oQuy(
                                     tien,
                                     dinhDangNgoaiTe(
                                       duLieu.quy[tien] ?? 0,
                                       tien,
                                     ),
                                   ),
-                                ),
-                            ],
+                              ];
+                              return Wrap(
+                                spacing: 8,
+                                runSpacing: 10,
+                                children: [
+                                  for (final o in cacO)
+                                    SizedBox(width: rongO, child: o),
+                                ],
+                              );
+                            },
                           ),
                         ],
                       ),
@@ -264,18 +269,26 @@ class ManChinh extends StatelessWidget {
     );
   }
 
+  /// 1 ô quỹ: cờ + số tiền CÙNG HÀNG (trước đây cờ trên số dưới).
   Widget _oQuy(String nhan, String giaTri) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return Row(
       children: [
-        if (anhCo.containsKey(nhan)) coTien(nhan, cao: 14),
-        const SizedBox(height: 2),
-        Text(
-          giaTri,
-          style: const TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
-            color: iosLabel,
+        if (anhCo.containsKey(nhan)) ...[
+          coTien(nhan, cao: 16),
+          const SizedBox(width: 8),
+        ],
+        Expanded(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              giaTri,
+              style: const TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.bold,
+                color: iosLabel,
+              ),
+            ),
           ),
         ),
       ],

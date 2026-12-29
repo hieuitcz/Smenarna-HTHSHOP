@@ -14,9 +14,12 @@ import 'package:window_manager/window_manager.dart';
 /// Cỡ cửa sổ mặc định khi không đọc được màn hình.
 const Size coCuaSoMacDinh = Size(800, 1024);
 
-/// Cỡ cửa sổ nhỏ nhất / lớn nhất cho phép.
+/// Cỡ cửa sổ nhỏ nhất cho phép. KHÔNG đặt cỡ lớn nhất: đặt
+/// maximumSize 900×1150 làm nút phóng to (maximize) bị kẹp cỡ,
+/// cửa sổ lệch trái, đáy bị taskbar che mất menu dưới, thu nhỏ
+/// lại nhảy vị trí (anh báo 29.12.2026). Bỏ giới hạn trên thì
+/// maximize đúng vùng làm việc, restore về đúng chỗ cũ.
 const Size coCuaSoNhoNhat = Size(520, 480);
-const Size coCuaSoLonNhat = Size(900, 1150);
 
 /// Tính cỡ cửa sổ vừa màn hình: rộng = min(800, rộng màn − 16),
 /// cao = min(1024, cao màn − 16), kẹp trong 520×480 đến 900×1150.
@@ -45,12 +48,7 @@ Future<Size> docCoCuaSoVuaManHinh() async {
 Future<void> hienCuaSoVuaManHinh(Size coCuaSo) async {
   try {
     windowManager.waitUntilReadyToShow(
-      WindowOptions(
-        size: coCuaSo,
-        center: true,
-        minimumSize: coCuaSoNhoNhat,
-        maximumSize: coCuaSoLonNhat,
-      ),
+      WindowOptions(size: coCuaSo, center: true, minimumSize: coCuaSoNhoNhat),
       () async {
         await windowManager.show();
         await windowManager.focus();
