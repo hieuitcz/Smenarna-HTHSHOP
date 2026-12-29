@@ -324,22 +324,20 @@ final int Function(int hWnd, int nCmdShow) _showWindow = _user32
       'ShowWindow',
     );
 
-final int Function(int hWnd) _setForegroundWindow = _user32
-    .lookupFunction<Int32 Function(IntPtr), int Function(int)>(
-      'SetForegroundWindow',
-    );
-
-final int Function(int hWnd, Pointer<_Rect> lpRect, int bErase)
-_invalidateRect = _user32
+final int Function(
+  int hWnd,
+  int hWndInsertAfter,
+  int x,
+  int y,
+  int cx,
+  int cy,
+  int uFlags,
+)
+_setWindowPos = _user32
     .lookupFunction<
-      Int32 Function(IntPtr, Pointer<_Rect>, Int32),
-      int Function(int, Pointer<_Rect>, int)
-    >('InvalidateRect');
-
-final int Function(int hWnd) _updateWindow = _user32
-    .lookupFunction<Int32 Function(IntPtr), int Function(int)>(
-      'UpdateWindow',
-    );
+      Int32 Function(IntPtr, IntPtr, Int32, Int32, Int32, Int32, Uint32),
+      int Function(int, int, int, int, int, int, int)
+    >('SetWindowPos');
 
 String _docUtf16Array(Array<Uint16> array, int maxLength) {
   final codes = <int>[];
@@ -487,18 +485,11 @@ Future<bool> doiCuaSoToiKhung(Rect dich) async {
     final hwnd = await timCuaSoCuaTienTrinhNay();
     if (hwnd == 0) return false;
     for (var lan = 0; lan < 2; lan++) {
-      // Nhích cỡ 1px rồi về đúng khung: ép Flutter tạo lại bề mặt
-      // vẽ khi cửa sổ nhảy sang màn khác DPI/độ phân giải — không
-      // nhích thì có máy cửa sổ phủ kín tivi nhưng nội dung không
-      // vẽ lại, màn đen trơn (Xiaomi 29.12.2026).
-      _moveWindow(
-        hwnd,
-        dich.left.toInt(),
-        dich.top.toInt(),
-        dich.width.toInt(),
-        dich.height.toInt() - 1,
-        1,
-      );
+      // Dời MỘT lần thẳng tới khung đích, không nhích cỡ 1px:
+      // resize ép Flutter tạo lại bề mặt vẽ + tivi HDMI bắt tay
+      // lại tín hiệu, gây chớp đen (Xiaomi 29.12.2026 hiện vài
+      // giây tắt rồi hiện lặp). Không SetForeground/Invalidate
+      // xoá nền định kỳ vì cùng gây nhấp nháy.
       _moveWindow(
         hwnd,
         dich.left.toInt(),
@@ -508,26 +499,13 @@ Future<bool> doiCuaSoToiKhung(Rect dich) async {
         1,
       );
       _showWindow(hwnd, _swShow);
-      _setForegroundWindow(hwnd);
-      _invalidateRect(hwnd, nullptr, 1);
-      _updateWindow(hwnd);
+      // HWND_TOPMOST (-1), SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE:
+      // giữ bảng trên cùng ổn định, không giành focus màn chính.
+      _setWindowPos(hwnd, -1, 0, 0, 0, 0, 0x0002 | 0x0001 | 0x0010);
       await Future.delayed(const Duration(milliseconds: 300));
       final hienTai = await docKhungCuaSo();
       if (hienTai != null && khungKhop(hienTai, dich)) return true;
     }
   } catch (_) {}
   return false;
-}
-
-/// Ép Windows vẽ lại cửa sổ tiến trình này (InvalidateRect +
-/// UpdateWindow). Watchdog bảng giá gọi định kỳ phòng bề mặt vẽ
-/// Flutter đứng hình đen sau khi dời màn.
-Future<void> veLaiCuaSo() async {
-  if (!Platform.isWindows) return;
-  try {
-    final hwnd = await timCuaSoCuaTienTrinhNay();
-    if (hwnd == 0) return;
-    _invalidateRect(hwnd, nullptr, 1);
-    _updateWindow(hwnd);
-  } catch (_) {}
 }

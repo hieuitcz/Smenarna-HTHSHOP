@@ -1,6 +1,8 @@
 // Màn Cài đặt: tên cửa hàng, tên nhân viên, PIN chủ, máy in mặc
 // định, sao lưu / khôi phục dữ liệu, thông tin app.
 // Không có chữ "admin" ở bất cứ chỗ nào.
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:printing/printing.dart';
 
@@ -385,6 +387,24 @@ class _ManCaiDatState extends State<ManCaiDat> {
                       style: TextStyle(fontSize: 13, color: iosSecondary),
                     );
                   },
+                ),
+                const SizedBox(height: 6),
+                FutureBuilder<String>(
+                  future: _dk.kho.tepDuLieu.then((f) async {
+                    final log = File('${f.parent.path}/bang-gia.log');
+                    if (!await log.exists()) {
+                      return 'Log bảng giá: chưa có (bang-gia.log).';
+                    }
+                    final cacDong = await log.readAsLines();
+                    final cuoi = cacDong.length > 6
+                        ? cacDong.sublist(cacDong.length - 6)
+                        : cacDong;
+                    return 'Log bảng giá (bang-gia.log):\n${cuoi.join('\n')}';
+                  }),
+                  builder: (context, snap) => Text(
+                    snap.data ?? 'Log bảng giá: đang đọc…',
+                    style: TextStyle(fontSize: 12, color: iosSecondary),
+                  ),
                 ),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,

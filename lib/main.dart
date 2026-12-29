@@ -64,10 +64,8 @@ void main(List<String> thamSo) async {
       () => runApp(ManBangGia(duongDanDuLieu: duongDan, manChieu: manChieu)),
       ghiLog,
     );
-    // Chờ vẽ xong khung đầu + tivi ổn định tín hiệu HDMI rồi mới
-    // dời sang màn đích, tránh dời lúc engine chưa vẽ xong.
-    await Future.delayed(const Duration(milliseconds: 600));
-    await datCuaSoBangGia(manChieu);
+    // Cửa sổ bảng giá tự đặt sang tivi 1 lần trong ManBangGia
+    // (đặt thêm ở đây gây dời 2 lần, chớp đen trên Xiaomi).
     return;
   }
   final kho = KhoDuLieu();

@@ -18,6 +18,25 @@ import 'rate_board.dart';
 /// Tham số dòng lệnh mở cửa sổ bảng giá.
 const String thamSoBangGia = '--bang-gia';
 
+/// Ghi 1 dòng log bảng giá cạnh file dữ liệu (bang-gia.log),
+/// tự cắt khi quá 200KB. Dùng để chẩn đoán máy thật: tiến trình
+/// phụ khởi động/dời màn/thoát mã mấy, watchdog sửa mấy lần.
+void ghiLogBangGia(String duongDanDuLieu, String dong) {
+  try {
+    final thuMuc = duongDanDuLieu.isEmpty
+        ? Directory.systemTemp.path
+        : File(duongDanDuLieu).parent.path;
+    final tep = File('$thuMuc/bang-gia.log');
+    if (tep.existsSync() && tep.lengthSync() > 200 * 1024) {
+      tep.writeAsStringSync('');
+    }
+    tep.writeAsStringSync(
+      '${DateTime.now()} $dong\n',
+      mode: FileMode.append,
+    );
+  } catch (_) {}
+}
+
 /// Điều khiển tiến trình chiếu bảng giá từ màn chính.
 class DieuKhienChieu {
   Process? _tienTrinh;
@@ -43,20 +62,31 @@ class DieuKhienChieu {
         '--du-lieu=$_duongDan',
       ]);
       _tienTrinh = tienTrinh;
+      final lucMo = DateTime.now();
+      ghiLogBangGia(_duongDan, 'Mo tien trinh bang gia (lan $_soLanMoLai)');
       unawaited(
-        tienTrinh.exitCode.then((_) async {
+        tienTrinh.exitCode.then((maThoat) async {
           if (!identical(_tienTrinh, tienTrinh)) return;
           _tienTrinh = null;
-          // Tiến trình phụ tự chết/crash khi vẫn đang muốn chiếu:
-          // tự mở lại (tối đa 5 lần) thay vì tivi đen/desktop.
-          // Esc trên tivi cũng thoát — mở lại là đúng ý chiếu tiếp;
-          // muốn tắt hẳn thì bấm Tắt bảng giá ở màn chính.
-          if (_muonChieu && _soLanMoLai < 5) {
+          final songGiay = DateTime.now().difference(lucMo).inSeconds;
+          ghiLogBangGia(
+            _duongDan,
+            'Tien trinh bang gia thoat ma=$maThoat sau ${songGiay}s, '
+            'muonChieu=$_muonChieu, daMoLai=$_soLanMoLai',
+          );
+          if (!_muonChieu) return;
+          // Sống lâu (>60s) rồi mới chết: crash thật hiếm, đặt lại
+          // bộ đếm. Chết nhanh lặp lại: chờ giãn dần 2/5/10/20/30s,
+          // tối đa 5 lần — không mở lại dồn dập gây hiện-tắt-hiện.
+          if (songGiay > 60) _soLanMoLai = 0;
+          if (_soLanMoLai < 5) {
             _soLanMoLai++;
-            await Future.delayed(const Duration(seconds: 1));
+            final choGiay = [2, 5, 10, 20, 30][_soLanMoLai - 1];
+            await Future.delayed(Duration(seconds: choGiay));
             if (_muonChieu) await _mo();
           } else {
             _muonChieu = false;
+            ghiLogBangGia(_duongDan, 'Dung mo lai: qua 5 lan crash nhanh');
           }
         }),
       );
@@ -187,29 +217,57 @@ class _ManBangGiaState extends State<ManBangGia> {
   Timer? _henGio;
   Timer? _henGioGac;
   Rect? _khungDich;
-  int _demGac = 0;
+  bool _daDatCuaSo = false;
+  int _lechLienTiep = 0;
+  int _soLanSuaKhung = 0;
+  int _phutCu = -1;
 
   @override
   void initState() {
     super.initState();
     _docLai();
     _henGio = Timer.periodic(const Duration(seconds: 1), (_) => _docLai());
-    // Watchdog: 2 giây/lần kiểm tra cửa sổ còn đúng khung màn đích
-    // không (lệch thì dời lại) + ép vẽ lại. Phòng máy/màn mà bề mặt
-    // vẽ Flutter đen sau khi nhảy màn (Xiaomi 29.12.2026).
-    _henGioGac = Timer.periodic(const Duration(seconds: 2), (_) async {
-      _demGac++;
-      if (_khungDich == null) {
-        _khungDich = await datCuaSoBangGia(widget.manChieu);
+    // Đặt cửa sổ MỘT lần duy nhất tại đây (main không gọi nữa —
+    // trước đây đặt 2 lần: main + watchdog tick đầu, gây chớp).
+    // Chờ vẽ xong khung đầu + HDMI ổn định rồi mới dời sang tivi.
+    Future.delayed(const Duration(milliseconds: 600), () async {
+      _khungDich = await datCuaSoBangGia(widget.manChieu);
+      _daDatCuaSo = true;
+      final thucTe = await docKhungCuaSo();
+      ghiLogBangGia(
+        widget.duongDanDuLieu,
+        'Dat cua so: dich=$_khungDich thucTe=$thucTe '
+        'manChieu=${widget.manChieu}',
+      );
+    });
+    // Watchdog nhẹ 5 giây/lần: CHỈ dời lại khi lệch khung 2 lần
+    // liên tiếp và tối đa 3 lần sửa, sau đó đứng yên + ghi log.
+    // Bản 1.0.16 dời/vẽ lại mỗi 2 giây: khung không bao giờ khớp
+    // tuyệt đối (DPI/viền cửa sổ) thì dời mãi -> hiện-tắt-hiện.
+    _henGioGac = Timer.periodic(const Duration(seconds: 5), (_) async {
+      if (!_daDatCuaSo || _khungDich == null) return;
+      if (_soLanSuaKhung >= 3) return;
+      final hienTai = await docKhungCuaSo();
+      if (hienTai == null || khungKhop(hienTai, _khungDich!)) {
+        _lechLienTiep = 0;
         return;
       }
-      final hienTai = await docKhungCuaSo();
-      if (hienTai == null || !khungKhop(hienTai, _khungDich!)) {
-        await doiCuaSoToiKhung(_khungDich!);
-      } else if (_demGac <= 5) {
-        await veLaiCuaSo();
+      _lechLienTiep++;
+      if (_lechLienTiep < 2) return;
+      _lechLienTiep = 0;
+      _soLanSuaKhung++;
+      ghiLogBangGia(
+        widget.duongDanDuLieu,
+        'Watchdog sua khung lan $_soLanSuaKhung: '
+        'thucTe=$hienTai dich=$_khungDich',
+      );
+      await doiCuaSoToiKhung(_khungDich!);
+      if (_soLanSuaKhung >= 3) {
+        ghiLogBangGia(
+          widget.duongDanDuLieu,
+          'Watchdog dung sua khung (da 3 lan), giu nguyen vi tri',
+        );
       }
-      if (mounted) setState(() {});
     });
   }
 
@@ -224,8 +282,13 @@ class _ManBangGiaState extends State<ManBangGia> {
     try {
       final noiDung = await File(widget.duongDanDuLieu).readAsString();
       if (noiDung == _noiDungCu) {
-        // Vẽ lại mỗi giây: ngày tự đổi + ép bề mặt vẽ không đứng đen.
-        if (mounted) setState(() {});
+        // Chỉ vẽ lại khi sang phút mới (ngày tự đổi), không rebuild
+        // mỗi giây gây nhấp nháy bề mặt vẽ trên tivi.
+        final phut = DateTime.now().minute;
+        if (mounted && phut != _phutCu) {
+          _phutCu = phut;
+          setState(() {});
+        }
         return;
       }
       _noiDungCu = noiDung;
