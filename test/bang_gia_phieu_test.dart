@@ -56,7 +56,7 @@ void main() {
     expect(bang.currencies.first.buy, 23);
     expect(bang.currencies.first.sell, 24.44);
     expect(bang.currencies.last.name, 'Švýcarský frank');
-    expect(bang.companyName, 'Směnárna HTH SHOP s.r.o.');
+    expect(bang.companyName, 'HTH SHOP s.r.o.');
     expect(bang.companyId, '05105846');
   });
 
@@ -70,7 +70,7 @@ void main() {
       jsonDecode(jsonEncode(duLieu.toJson())) as Map<String, dynamic>,
     );
     expect(docLai.thongTinPhieu.congTy, 'CONG TY ABC');
-    expect(AppSettings.tuDuLieu(docLai).companyName, 'Směnárna CONG TY ABC');
+    expect(AppSettings.tuDuLieu(docLai).companyName, 'CONG TY ABC');
     expect(docLai.bangGia.manChieu, '2');
     expect(docLai.bangGia.tuDongChieu, isTrue);
     expect(docLai.thongTinPhieu.chiNhanh, 'Směnárna ABC');

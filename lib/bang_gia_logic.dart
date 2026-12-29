@@ -100,9 +100,9 @@ class AppSettings {
     final bg = duLieu.bangGia;
     return AppSettings(
       // Tên công ty + IČ dùng chung với đầu phiếu in (một chỗ nhập).
-      companyName: duLieu.thongTinPhieu.congTy.trim().isEmpty
-          ? 'Směnárna'
-          : 'Směnárna ${duLieu.thongTinPhieu.congTy.trim()}',
+      // Bảng tivi chỉ hiện tên công ty, không tiền tố "Směnárna"
+      // (anh chốt 29.12.2026 khi xem tivi thật).
+      companyName: duLieu.thongTinPhieu.congTy.trim(),
       companyId: duLieu.thongTinPhieu.maSoThue,
       website: bg.trangWeb,
       headerLeft: bg.chuTrai,
