@@ -255,9 +255,9 @@ Future<Uint8List> vePhieuPdf(DuLieu duLieu, GiaoDich giaoDich) async {
           alignment: pw.Alignment.centerLeft,
           child: pw.Text(
             tieuDePhieu(giaoDich.loai),
-            // Nhỏ lại cho cân phần còn lại của phiếu (anh báo
-            // tiêu đề + số hoá đơn hơi to 29.12.2026).
-            style: const pw.TextStyle(fontSize: 11.5),
+            // To gấp đôi thân phiếu 8.5 (anh chốt 29.12.2026),
+            // không đậm.
+            style: const pw.TextStyle(fontSize: 17),
           ),
         ),
         pw.FittedBox(
@@ -265,7 +265,7 @@ Future<Uint8List> vePhieuPdf(DuLieu duLieu, GiaoDich giaoDich) async {
           alignment: pw.Alignment.centerLeft,
           child: pw.Text(
             'číslo / No.: ${giaoDich.so}',
-            style: pw.TextStyle(fontSize: 11.5, fontWeight: pw.FontWeight.bold),
+            style: pw.TextStyle(fontSize: 17, fontWeight: pw.FontWeight.bold),
           ),
         ),
         pw.Divider(thickness: 0.5),

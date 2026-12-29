@@ -178,14 +178,15 @@ void main() {
         .replaceAll(RegExp(r' +'), ' ');
     expect(chu, contains('Nákupní odpočet / Receipt - buy'));
     expect(chu, contains('číslo / No.: 32'));
-    // Tiêu đề + số hoá đơn cỡ thường, không cao gấp đôi (anh báo
-    // 2 dòng này hơi to); số hoá đơn vẫn đậm.
+    // Tiêu đề + số hoá đơn to gấp đôi thân phiếu (anh chốt
+    // 29.12.2026); chỉ dòng số hoá đơn đậm.
     final dongTieuDe = dong.firstWhere(
       (d) => d.noiDung == 'Nákupní odpočet / Receipt - buy',
     );
     final dongSo = dong.firstWhere((d) => d.noiDung == 'číslo / No.: 32');
-    expect(dongTieuDe.caoGapDoi, isFalse);
-    expect(dongSo.caoGapDoi, isFalse);
+    expect(dongTieuDe.caoGapDoi, isTrue);
+    expect(dongTieuDe.dam, isFalse);
+    expect(dongSo.caoGapDoi, isTrue);
     expect(dongSo.dam, isTrue);
     expect(chu, contains('1 EUR'));
     expect(chu, contains('1 100,00'));
