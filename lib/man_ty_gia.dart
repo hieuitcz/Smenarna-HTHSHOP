@@ -314,29 +314,39 @@ class _ManTyGiaState extends State<ManTyGia> {
                 for (var i = 0; i < _dk.duLieu.loaiTien.length; i++)
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 6),
+                    // Căn đỉnh: cột Mua có dòng "tiền cũ" ở dưới nên
+                    // cao hơn cột Bán; căn giữa mặc định làm ô Bán
+                    // lệch xuống so với ô Mua (anh báo 29.12.2026).
                     child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Expanded(
                           flex: 1,
-                          child: Row(
-                            children: [
-                              coTien(_dk.duLieu.loaiTien[i].ma),
-                              const SizedBox(width: 8),
-                              Text(
-                                _dk.duLieu.loaiTien[i].ma,
-                                style: const TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.bold,
+                          child: Padding(
+                            padding: const EdgeInsets.only(top: 8),
+                            child: Row(
+                              children: [
+                                coTien(_dk.duLieu.loaiTien[i].ma),
+                                const SizedBox(width: 8),
+                                Text(
+                                  _dk.duLieu.loaiTien[i].ma,
+                                  style: const TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.bold,
+                                  ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
                         Expanded(
                           flex: 2,
-                          child: Text(
-                            _dk.duLieu.loaiTien[i].ten,
-                            style: const TextStyle(fontSize: 14),
+                          child: Padding(
+                            padding: const EdgeInsets.only(top: 9),
+                            child: Text(
+                              _dk.duLieu.loaiTien[i].ten,
+                              style: const TextStyle(fontSize: 14),
+                            ),
                           ),
                         ),
                         Expanded(
@@ -358,7 +368,14 @@ class _ManTyGiaState extends State<ManTyGia> {
                         const SizedBox(width: 8),
                         Expanded(
                           flex: 2,
-                          child: _oGia(_ban[_dk.duLieu.loaiTien[i].ma]!),
+                          // Chừa khoảng trống đúng chiều cao dòng
+                          // "tiền cũ" dưới ô Mua để 2 ô thẳng hàng.
+                          child: Column(
+                            children: [
+                              _oGia(_ban[_dk.duLieu.loaiTien[i].ma]!),
+                              const SizedBox(height: 15),
+                            ],
+                          ),
                         ),
                         IconButton(
                           tooltip: 'Đưa lên',
