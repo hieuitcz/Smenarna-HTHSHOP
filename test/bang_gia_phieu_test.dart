@@ -141,7 +141,7 @@ void main() {
     },
   );
 
-  test('ESC/POS: phiếu đủ Séc + Anh + cashier, dòng <= 48 ký tự', () {
+  test('ESC/POS: phiếu đủ Séc + Anh + cashier, dòng vừa bề rộng font', () {
     final duLieu = DuLieu.macDinh()..nhanVien = 'Monika';
     final dong = dongPhieuEscPos(
       duLieu,
@@ -158,10 +158,23 @@ void main() {
     for (final d in dong) {
       expect(
         d.noiDung.length,
-        lessThanOrEqualTo(rongPhieuEscPos),
+        lessThanOrEqualTo(d.nho ? rongPhieuEscPosNho : rongPhieuEscPos),
         reason: d.noiDung,
       );
     }
+    // Điều khoản in font B nhỏ, phần chính font thường.
+    expect(
+      dong.firstWhere((d) => d.noiDung.startsWith('1. Zákazník')).nho,
+      isTrue,
+    );
+    expect(
+      dong.firstWhere((d) => d.noiDung.startsWith('1. The Customer')).nho,
+      isTrue,
+    );
+    expect(
+      dong.firstWhere((d) => d.noiDung.startsWith('vystavil')).nho,
+      isFalse,
+    );
     final chu = dong.map((d) => d.noiDung).join('\n');
     expect(chu, contains('Nákupní odpočet / Receipt - buy'));
     expect(chu, contains('číslo / No.: 32'));
@@ -207,7 +220,8 @@ void main() {
       0x85,
     ]);
     final bytes = escPosTuDongPhieu(const [DongPhieu('čistá částka')]);
-    expect(bytes.sublist(0, 5), [0x1B, 0x40, 0x1B, 0x74, 18]);
+    // ESC @, FS . (tắt Hán tự), ESC t 18 (CP852).
+    expect(bytes.sublist(0, 7), [0x1B, 0x40, 0x1C, 0x2E, 0x1B, 0x74, 18]);
     expect(bytes.sublist(bytes.length - 4), [0x1D, 0x56, 65, 0]);
   });
 }

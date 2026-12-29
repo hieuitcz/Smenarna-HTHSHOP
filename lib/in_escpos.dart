@@ -5,8 +5,10 @@
 // windows-45 in nét): font A 48 ký tự/dòng khổ 80mm, giãn dòng
 // ESC 3 30, đậm ESC E, cắt giấy GS V, gửi RAW qua Windows
 // spooler (OpenPrinter/WritePrinter trong winspool.drv).
-// Khác app POS (bỏ dấu Séc): phiếu đổi tiền giữ nguyên dấu Séc
-// bằng bảng mã CP852 (ESC t 18) + mã hoá từng ký tự sang CP852.
+// Khác app POS (bỏ dấu Séc, toàn ASCII): phiếu đổi tiền giữ
+// nguyên dấu Séc bằng bảng mã CP852 (ESC t 18) + mã hoá từng
+// ký tự sang CP852, kèm FS . tắt chế độ Hán tự của máy in
+// (không tắt thì máy ghép cặp byte CP852 thành chữ Trung Quốc).
 // Máy in không nhận / gửi lỗi thì bên gọi tự về in PDF như cũ.
 import 'dart:ffi';
 import 'dart:io';
@@ -19,7 +21,11 @@ import 'mo_hinh.dart';
 /// Bề rộng phiếu font A khổ 80mm: 48 ký tự/dòng.
 const int rongPhieuEscPos = 48;
 
+/// Bề rộng phiếu font B (chữ nhỏ) khổ 80mm: 64 ký tự/dòng.
+const int rongPhieuEscPosNho = 64;
+
 const int _esc = 0x1B;
+const int _fs = 0x1C;
 const int _gs = 0x1D;
 
 /// Bảng mã CP852 cho ký tự có dấu (Séc + vài ký tự hay gặp).
@@ -98,17 +104,26 @@ List<int> maHoaCp852(String chu) {
   return out;
 }
 
-/// 1 dòng phiếu ESC/POS: nội dung đã xếp cột sẵn 48 ký tự.
+/// 1 dòng phiếu ESC/POS: nội dung đã xếp cột sẵn theo bề rộng
+/// font của dòng (font A 48 ký tự, font B nhỏ 64 ký tự).
 class DongPhieu {
   final String noiDung;
   final bool dam;
   final bool caoGapDoi;
-  const DongPhieu(this.noiDung, {this.dam = false, this.caoGapDoi = false});
+
+  /// true = in font B nhỏ hơn phần chính (đoạn điều khoản).
+  final bool nho;
+  const DongPhieu(
+    this.noiDung, {
+    this.dam = false,
+    this.caoGapDoi = false,
+    this.nho = false,
+  });
 }
 
-String _canGiua(String s) {
-  if (s.length >= rongPhieuEscPos) return s;
-  final trai = (rongPhieuEscPos - s.length) ~/ 2;
+String _canGiua(String s, [int rong = rongPhieuEscPos]) {
+  if (s.length >= rong) return s;
+  final trai = (rong - s.length) ~/ 2;
   return '${' ' * trai}$s';
 }
 
@@ -126,14 +141,14 @@ String _cotBang(String c1, String c2, String c3, String c4) {
   return '$trai${phai(c2, 11)}${phai(c3, 9)}${phai(c4, 13)}';
 }
 
-/// Ngắt đoạn văn thành dòng <= 48 ký tự theo từ.
-List<String> ngatDong48(String doan) {
+/// Ngắt đoạn văn thành dòng <= [rong] ký tự theo từ.
+List<String> ngatDong48(String doan, [int rong = rongPhieuEscPos]) {
   final dong = <String>[];
   var hienTai = '';
   for (final tu in doan.split(' ')) {
     if (hienTai.isEmpty) {
       hienTai = tu;
-    } else if (hienTai.length + 1 + tu.length <= rongPhieuEscPos) {
+    } else if (hienTai.length + 1 + tu.length <= rong) {
       hienTai = '$hienTai $tu';
     } else {
       dong.add(hienTai);
@@ -151,12 +166,20 @@ List<String> ngatDong48(String doan) {
 List<DongPhieu> dongPhieuEscPos(DuLieu duLieu, GiaoDich giaoDich) {
   final tt = duLieu.thongTinPhieu;
   final dong = <DongPhieu>[];
-  void them(String s, {bool dam = false, bool caoGapDoi = false}) =>
-      dong.add(DongPhieu(s, dam: dam, caoGapDoi: caoGapDoi));
+  void them(
+    String s, {
+    bool dam = false,
+    bool caoGapDoi = false,
+    bool nho = false,
+  }) => dong.add(DongPhieu(s, dam: dam, caoGapDoi: caoGapDoi, nho: nho));
   void trong() => them('');
+
+  // Đoạn khiếu nại/điều khoản in font B nhỏ hơn phần chính
+  // (anh báo chữ điều khoản hơi to 29.12.2026), ngắt dòng theo
+  // bề rộng font B 64 ký tự.
   void doan(String s) {
-    for (final d in ngatDong48(s)) {
-      them(d);
+    for (final d in ngatDong48(s, rongPhieuEscPosNho)) {
+      them(d, nho: true);
     }
     trong();
   }
@@ -248,12 +271,18 @@ List<DongPhieu> dongPhieuEscPos(DuLieu duLieu, GiaoDich giaoDich) {
   for (final muc in dieuKhoanSec) {
     doan(muc);
   }
-  them(_canGiua('Více na webu: www.cnb.cz/exchange'));
+  them(
+    _canGiua('Více na webu: www.cnb.cz/exchange', rongPhieuEscPosNho),
+    nho: true,
+  );
   trong();
   for (final muc in dieuKhoanAnh) {
     doan(muc);
   }
-  them(_canGiua('More on the website: www.cnb.cz/exchange'));
+  them(
+    _canGiua('More on the website: www.cnb.cz/exchange', rongPhieuEscPosNho),
+    nho: true,
+  );
   trong();
   them('vystavil / cashier: ${tenCashier(duLieu, giaoDich)}');
   return dong;
@@ -263,15 +292,22 @@ List<DongPhieu> dongPhieuEscPos(DuLieu duLieu, GiaoDich giaoDich) {
 List<int> escPosTuDongPhieu(List<DongPhieu> dong) {
   final out = <int>[];
   out.addAll([_esc, 0x40]); // ESC @: khởi tạo máy in
+  // FS .: tắt chế độ Hán tự (Kanji/GB) của máy in. Máy cửa hàng
+  // mặc định bật chế độ này nên ghép cặp byte dấu Séc CP852
+  // thành chữ Trung Quốc, nuốt mất chữ kề bên (anh in thử
+  // 1.0.9 ngày 29.12.2026). App POS không gặp vì bỏ dấu Séc,
+  // toàn ASCII. Tắt Hán tự xong mới chọn bảng mã 1 byte.
+  out.addAll([_fs, 0x2E]);
   out.addAll([_esc, 0x74, 18]); // ESC t 18: bảng mã CP852 (dấu Séc)
   out.addAll([_esc, 0x33, 30]); // ESC 3 30: giãn dòng 30 như POS
   for (final d in dong) {
     if (d.caoGapDoi) out.addAll([_esc, 0x21, 0x10]); // cao gấp đôi
+    if (d.nho) out.addAll([_esc, 0x21, 1]); // ESC ! 1: font B nhỏ
     if (d.dam) out.addAll([_esc, 0x45, 1]); // ESC E 1: đậm
     out.addAll(maHoaCp852(d.noiDung));
     out.addAll([0x0D, 0x0A]);
     if (d.dam) out.addAll([_esc, 0x45, 0]);
-    if (d.caoGapDoi) out.addAll([_esc, 0x21, 0]);
+    if (d.nho || d.caoGapDoi) out.addAll([_esc, 0x21, 0]);
   }
   out.addAll([_esc, 0x32]); // giãn dòng về mặc định
   out.addAll([0x0A, 0x0A, 0x0A]); // đẩy giấy rồi cắt
