@@ -11,9 +11,18 @@
 //
 // Tiến trình phụ --bang-gia gọi chayBangGiaGdi(): ẩn cửa sổ
 // Flutter của runner, tạo cửa sổ GDI đúng rect màn đích, vòng lặp
-// GetMessage chặn main isolate; WM_TIMER 1 giây đọc lại file dữ
-// liệu, tỉ giá/ngày đổi thì InvalidateRect vẽ lại. Esc đóng.
+// GetMessage chặn main isolate; WM_TIMER đọc lại file dữ liệu
+// mỗi giây, tỉ giá/ngày đổi thì bảng đổi theo. Esc đóng.
 // GDI lỗi bất cứ chỗ nào thì trả false để main() về đường Flutter cũ.
+//
+// Bảng tĩnh vẫn đen trên Xiaomi (1.0.22): đối chiếu Slide Bảng
+// Giá là clone nguyên xi slide ảnh (cửa sổ giống hệt), khác duy
+// nhất slide ảnh đổi hình TOÀN khung mỗi 10 giây + mờ dần 1 giây
+// còn bảng đứng yên thì hiện vài giây rồi đen. Chấm 2px nhịp vẽ
+// (1.0.20) thay đổi quá nhỏ không đủ. Nên bảng "thở" sáng-tối
+// rất nhẹ chu kỳ 8 giây: phủ lớp đen trong suốt alpha 0..8/255
+// (~3%, mắt gần như không thấy) lên TOÀN khung, vẽ lại toàn bộ
+// 5 khung/giây — khung hình đổi thật liên tục như slide ảnh.
 import 'dart:convert';
 import 'dart:ffi';
 import 'dart:io';
@@ -124,6 +133,17 @@ base class _PaintStruct extends Struct {
   external Array<Uint8> rgbReserved;
 }
 
+base class _BlendFunction extends Struct {
+  @Uint8()
+  external int blendOp;
+  @Uint8()
+  external int blendFlags;
+  @Uint8()
+  external int sourceConstantAlpha;
+  @Uint8()
+  external int alphaFormat;
+}
+
 base class _LogFont extends Struct {
   @Int32()
   external int lfHeight;
@@ -162,6 +182,7 @@ base class _LogFont extends Struct {
 final DynamicLibrary _user32 = DynamicLibrary.open('user32.dll');
 final DynamicLibrary _gdi32 = DynamicLibrary.open('gdi32.dll');
 final DynamicLibrary _kernel32 = DynamicLibrary.open('kernel32.dll');
+final DynamicLibrary _msimg32 = DynamicLibrary.open('msimg32.dll');
 
 final _registerClassEx = _user32
     .lookupFunction<
@@ -301,6 +322,46 @@ final _ellipse = _gdi32
       Int32 Function(IntPtr, Int32, Int32, Int32, Int32),
       int Function(int, int, int, int, int)
     >('Ellipse');
+final _createCompatibleDc = _gdi32
+    .lookupFunction<IntPtr Function(IntPtr), int Function(int)>(
+      'CreateCompatibleDC',
+    );
+final _createCompatibleBitmap = _gdi32
+    .lookupFunction<
+      IntPtr Function(IntPtr, Int32, Int32),
+      int Function(int, int, int)
+    >('CreateCompatibleBitmap');
+final _deleteDc = _gdi32
+    .lookupFunction<Int32 Function(IntPtr), int Function(int)>('DeleteDC');
+final _alphaBlend = _msimg32
+    .lookupFunction<
+      Int32 Function(
+        IntPtr,
+        Int32,
+        Int32,
+        Int32,
+        Int32,
+        IntPtr,
+        Int32,
+        Int32,
+        Int32,
+        Int32,
+        _BlendFunction,
+      ),
+      int Function(
+        int,
+        int,
+        int,
+        int,
+        int,
+        int,
+        int,
+        int,
+        int,
+        int,
+        _BlendFunction,
+      )
+    >('AlphaBlend');
 
 // ------------------------------------------------------------------
 // Trạng thái bảng (tiến trình phụ, 1 cửa sổ duy nhất)
@@ -311,6 +372,8 @@ AppSettings _caiDat = AppSettings.tuDuLieu(DuLieu.macDinh());
 String _noiDungCu = '';
 int _phutCu = -1;
 int _hwndBang = 0;
+final Stopwatch _dongHoMo = Stopwatch();
+int _nhipTimer = 0;
 
 bool _docLaiDuLieu() {
   try {
@@ -788,24 +851,63 @@ void _veBang(int hdc, double rong, double cao) {
   }
 }
 
+/// Phủ lớp đen trong suốt alpha [doMo]/255 lên toàn khung: mọi
+/// điểm ảnh đổi giá trị thật theo nhịp "thở" của bảng.
+void _phuMo(int hdc, double rong, double cao, int doMo) {
+  if (doMo <= 0) return;
+  final dcNho = _createCompatibleDc(hdc);
+  final bitmap = _createCompatibleBitmap(hdc, 1, 1);
+  if (dcNho == 0 || bitmap == 0) {
+    if (bitmap != 0) _deleteObject(bitmap);
+    if (dcNho != 0) _deleteDc(dcNho);
+    return;
+  }
+  final bitmapCu = _selectObject(dcNho, bitmap);
+  _toMau(dcNho, const Rect.fromLTWH(0, 0, 1, 1), _mau(0, 0, 0));
+  final blend = calloc<_BlendFunction>();
+  blend.ref
+    ..blendOp =
+        0 // AC_SRC_OVER
+    ..sourceConstantAlpha = doMo;
+  _alphaBlend(
+    hdc,
+    0,
+    0,
+    rong.round(),
+    cao.round(),
+    dcNho,
+    0,
+    0,
+    1,
+    1,
+    blend.ref,
+  );
+  calloc.free(blend);
+  _selectObject(dcNho, bitmapCu);
+  _deleteObject(bitmap);
+  _deleteDc(dcNho);
+}
+
 int _wndProc(int hWnd, int msg, int wParam, int lParam) {
   switch (msg) {
-    case 0x000F: // WM_PAINT
+    case 0x000F: // WM_PAINT: vẽ lại TOÀN bảng + lớp mờ "thở"
       final ps = calloc<_PaintStruct>();
       final hdc = _beginPaint(hWnd, ps);
       final rect = calloc<_Rect>();
       _getClientRect(hWnd, rect);
-      _veBang(
-        hdc,
-        (rect.ref.right - rect.ref.left).toDouble(),
-        (rect.ref.bottom - rect.ref.top).toDouble(),
-      );
+      final rong = (rect.ref.right - rect.ref.left).toDouble();
+      final cao = (rect.ref.bottom - rect.ref.top).toDouble();
+      _veBang(hdc, rong, cao);
+      _phuMo(hdc, rong, cao, doMoBangGia(_dongHoMo.elapsed));
       calloc.free(rect);
       _endPaint(hWnd, ps);
       calloc.free(ps);
       return 0;
-    case 0x0113: // WM_TIMER: đọc lại dữ liệu mỗi giây
-      if (_docLaiDuLieu()) _invalidateRect(hWnd, nullptr, 0);
+    case 0x0113: // WM_TIMER 200ms: vẽ lại toàn khung (bảng "thở"
+      // như slide ảnh mờ dần), đọc dữ liệu mỗi 5 nhịp = 1 giây.
+      _nhipTimer++;
+      if (_nhipTimer % 5 == 0) _docLaiDuLieu();
+      _invalidateRect(hWnd, nullptr, 0);
       return 0;
     case 0x0100: // WM_KEYDOWN
       if (wParam == 0x1B) _destroyWindow(hWnd); // Esc
@@ -889,11 +991,14 @@ Future<bool> chayBangGiaGdi(String duongDanDuLieu, String manChieu) async {
       return false;
     }
     _showWindow(_hwndBang, 5); // SW_SHOW
-    _setTimer(_hwndBang, 1, 1000, nullptr);
+    _dongHoMo
+      ..reset()
+      ..start();
+    _setTimer(_hwndBang, 1, 200, nullptr);
     ghiLogBangGia(
       duongDanDuLieu,
-      'Bang gia GDI Win32: dich=${moTaKhung(dich)} manChieu=$manChieu '
-      'hwnd=$_hwndBang',
+      'Bang gia GDI Win32 ve lai toan khung chu ky 8s: '
+      'dich=${moTaKhung(dich)} manChieu=$manChieu hwnd=$_hwndBang',
     );
     final msg = calloc<_Msg>();
     while (_getMessage(msg, 0, 0, 0) > 0) {

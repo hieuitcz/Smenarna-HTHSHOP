@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'dart:io';
 
 import 'package:doi_tien_bang_gia/bang_gia_gdi.dart';
+import 'package:doi_tien_bang_gia/bang_gia_logic.dart';
 import 'package:doi_tien_bang_gia/chieu_bang_gia.dart';
 import 'package:doi_tien_bang_gia/man_hinh_win32.dart';
 
@@ -109,5 +110,17 @@ void main() {
     expect(khung43.height, 576);
     expect(khung43.top, 96);
     expect(khungVe16x9(0, 0), Rect.zero);
+  });
+  test('bảng thở sáng-tối toàn khung chu kỳ 8 giây, mờ tối đa 8/255', () {
+    expect(doMoBangGia(Duration.zero), 0);
+    expect(doMoBangGia(const Duration(seconds: 4)), 8);
+    expect(doMoBangGia(const Duration(seconds: 8)), 0);
+    // Khung hình đổi thật liên tục trong chu kỳ, không đứng yên.
+    final cacMuc = {
+      for (var i = 0; i <= 40; i++)
+        doMoBangGia(Duration(milliseconds: i * 200)),
+    };
+    expect(cacMuc.length, greaterThan(5));
+    expect(cacMuc.every((m) => m >= 0 && m <= 8), isTrue);
   });
 }

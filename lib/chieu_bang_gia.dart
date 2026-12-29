@@ -30,10 +30,7 @@ void ghiLogBangGia(String duongDanDuLieu, String dong) {
     if (tep.existsSync() && tep.lengthSync() > 200 * 1024) {
       tep.writeAsStringSync('');
     }
-    tep.writeAsStringSync(
-      '${DateTime.now()} $dong\n',
-      mode: FileMode.append,
-    );
+    tep.writeAsStringSync('${DateTime.now()} $dong\n', mode: FileMode.append);
   } catch (_) {}
 }
 
@@ -42,7 +39,7 @@ void ghiLogBangGia(String duongDanDuLieu, String dong) {
 String moTaKhung(Rect? khung) => khung == null
     ? 'null'
     : '(${khung.left.round()},${khung.top.round()} '
-        '${khung.width.round()}x${khung.height.round()})';
+          '${khung.width.round()}x${khung.height.round()})';
 
 /// Khóa 1 tiến trình duy nhất bằng file lock của hệ điều hành:
 /// giữ được khóa thì trả handle (phải giữ suốt đời tiến trình),
@@ -308,19 +305,20 @@ class _ManBangGiaState extends State<ManBangGia> {
   int _lechLienTiep = 0;
   int _soLanSuaKhung = 0;
   int _phutCu = -1;
-  bool _nhipVe = false;
+  final Stopwatch _dongHoMo = Stopwatch()..start();
+  Timer? _henGioMo;
 
   @override
   void initState() {
     super.initState();
     _docLai();
     _henGio = Timer.periodic(const Duration(seconds: 1), (_) => _docLai());
-    // Nhịp vẽ nhẹ 2 giây/lần: hình tĩnh tuyệt đối lâu không có
-    // khung hình mới làm một số driver/tivi HDMI tắt hình rồi
-    // bắt tay lại (hiện vài giây, đen, lặp). Chấm 2px ở góc đổi
-    // độ mờ mỗi nhịp để ép trình bày khung mới, mắt không thấy.
-    Timer.periodic(const Duration(seconds: 2), (_) {
-      if (mounted) setState(() => _nhipVe = !_nhipVe);
+    // Bảng "thở" sáng-tối ~3% chu kỳ 8 giây, vẽ lại TOÀN khung
+    // 5 lần/giây như slide ảnh mờ dần chuyển hình: bảng tĩnh
+    // đứng yên bị tivi Xiaomi tắt hình sau vài giây, chấm 2px
+    // nhịp vẽ (1.0.20) thay đổi quá nhỏ không đủ.
+    _henGioMo = Timer.periodic(const Duration(milliseconds: 200), (_) {
+      if (mounted) setState(() {});
     });
     if (widget.khungDichDaDat != null) {
       // main() đã đặt cửa sổ sang tivi trước khung hình đầu.
@@ -384,6 +382,7 @@ class _ManBangGiaState extends State<ManBangGia> {
   @override
   void dispose() {
     _henGio?.cancel();
+    _henGioMo?.cancel();
     _henGioGac?.cancel();
     super.dispose();
   }
@@ -426,26 +425,14 @@ class _ManBangGiaState extends State<ManBangGia> {
             }
             return KeyEventResult.ignored;
           },
-          child: Stack(
-            children: [
-              Positioned.fill(
-                child: RateBoard(
-                  settings: AppSettings.tuDuLieu(_duLieu),
-                  date: DateTime.now(),
-                ),
-              ),
-              Positioned(
-                right: 0,
-                bottom: 0,
-                child: Container(
-                  width: 2,
-                  height: 2,
-                  color: _nhipVe
-                      ? const Color(0x01000000)
-                      : const Color(0x02000000),
-                ),
-              ),
-            ],
+          child: Opacity(
+            // Toàn khung mờ đi tối đa 8/255 (~3%) rồi sáng lại,
+            // chu kỳ 8 giây — khung hình đổi thật liên tục.
+            opacity: 1 - doMoBangGia(_dongHoMo.elapsed) / 255,
+            child: RateBoard(
+              settings: AppSettings.tuDuLieu(_duLieu),
+              date: DateTime.now(),
+            ),
           ),
         ),
       ),
