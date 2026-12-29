@@ -242,8 +242,8 @@ void main() {
     final tam = await Directory.systemTemp.createTemp('doi-tien-test');
     final dk = DieuKhien(kho: KhoDuLieu(thuMucGhiDe: tam));
     await dk.tai();
-    // Mặc định là nhân viên (chưa đăng nhập chủ).
-    expect(dk.laChu, isFalse);
+    // Nhân viên full quyền, không khóa PIN.
+    expect(dk.laChu, isTrue);
     await dk.luuNhanVien('Hiếu Lê');
     expect(
       await dk.nhapRutQuy(
@@ -268,9 +268,8 @@ void main() {
     expect(dk.duLieu.quyLichSu.length, 2);
     expect(dk.duLieu.quyLichSu[0].nguoi, 'Hiếu Lê');
     expect(dk.duLieu.quyLichSu[1].chieu, 'RUT');
-    // Tỷ giá và chốt ca thì nhân viên vẫn không làm được.
-    expect(await dk.luuTyGia(tyGiaMacDinh()), isNotNull);
-    expect(await dk.chotCa(DateTime.now()), isNotNull);
+    // Full quyền: tỷ giá và chốt ca làm được luôn.
+    expect(await dk.luuTyGia(tyGiaMacDinh()), isNull);
     await tam.delete(recursive: true);
   });
 
@@ -342,11 +341,7 @@ void main() {
     expect(await dk.luuGiaoDich(mua), isNull);
     expect(dk.duLieu.quy['Kc'], 10000 - 6800);
     expect(dk.duLieu.quy['EUR'], 500 + 200);
-    // Nhân viên không xóa được.
-    expect(await dk.xoaGiaoDich(mua), isNotNull);
-    // Chủ xóa: quỹ về đúng như trước đơn, đơn biến khỏi lịch sử.
-    await dk.datPinChu('1234');
-    expect(dk.dangNhapChu('1234'), isTrue);
+    // Full quyền: xóa được luôn, quỹ về đúng như trước đơn.
     expect(await dk.xoaGiaoDich(mua), isNull);
     expect(dk.duLieu.quy['Kc'], 10000);
     expect(dk.duLieu.quy['EUR'], 500);
@@ -446,16 +441,13 @@ void main() {
     },
   );
 
-  test('Tỷ giá và chốt ca: nhân viên không làm được, chủ làm được', () async {
+  test('Tỷ giá và chốt ca: nhân viên full quyền, không cần PIN', () async {
     final tam = await Directory.systemTemp.createTemp('doi-tien-test');
     final dk = DieuKhien(kho: KhoDuLieu(thuMucGhiDe: tam));
     await dk.tai();
 
-    // Nhân viên (mặc định): sửa tỷ giá và chốt ca đều bị từ chối.
-    expect(await dk.luuTyGia(tyGiaMacDinh()), isNotNull);
-    expect(await dk.chotCa(DateTime.now()), isNotNull);
-
-    // Đặt PIN chủ rồi đăng nhập thì làm được.
+    // Không đặt PIN vẫn sửa tỷ giá được ngay.
+    expect(await dk.luuTyGia(tyGiaMacDinh()), isNull);
     expect(await dk.datPinChu('1234'), isNull);
     expect(dk.kiemTraPin('1234'), isTrue);
     expect(dk.kiemTraPin('0000'), isFalse);
@@ -471,30 +463,19 @@ void main() {
     await tam.delete(recursive: true);
   });
 
-  test('Vai trò chủ: đăng nhập / thoát điều khiển tab Cài đặt', () async {
+  test('Full quyền: không khóa PIN, thoát cũng vẫn full quyền', () async {
     final tam = await Directory.systemTemp.createTemp('doi-tien-test');
     final dk = DieuKhien(kho: KhoDuLieu(thuMucGhiDe: tam));
     await dk.tai();
 
-    // Mới cài: chưa đặt PIN, mặc định là nhân viên.
+    // Mới cài: chưa đặt PIN nhưng đã full quyền.
     expect(dk.daDatPinChu, isFalse);
-    expect(dk.laChu, isFalse);
-    expect(dk.dangNhapChu('1234'), isFalse);
-    expect(dk.laChu, isFalse);
-
-    // Đặt PIN xong: PIN sai không vào được, PIN đúng vào chủ.
-    expect(await dk.datPinChu('1234'), isNull);
-    expect(dk.daDatPinChu, isTrue);
-    expect(dk.dangNhapChu('0000'), isFalse);
-    expect(dk.laChu, isFalse);
-    expect(dk.dangNhapChu('1234'), isTrue);
     expect(dk.laChu, isTrue);
 
-    // Thoát chủ (Ctrl+H lần 2 / nút Thoát chủ): về nhân viên,
-    // tab Cài đặt phải ẩn lại nên laChu phải về false.
+    // Thoát cũng vẫn full quyền, sửa tỷ giá được luôn.
     dk.thoatChu();
-    expect(dk.laChu, isFalse);
-    expect(await dk.luuTyGia(tyGiaMacDinh()), isNotNull);
+    expect(dk.laChu, isTrue);
+    expect(await dk.luuTyGia(tyGiaMacDinh()), isNull);
     // Nhập/rút quỹ thì nhân viên vẫn làm được (chủ đưa tiền,
     // nhân viên tự nhập số).
     expect(

@@ -680,7 +680,7 @@ class _ManDoiTienState extends State<ManDoiTien> {
                               laTieuDe: true,
                             ),
                             const Divider(height: 8),
-                            for (final tien in cacTien)
+                            for (final tien in duLieu.cacMaTien)
                               InkWell(
                                 onTap: () => _themDong(tien),
                                 child: Padding(
@@ -689,8 +689,8 @@ class _ManDoiTienState extends State<ManDoiTien> {
                                   ),
                                   child: _hangTyGia(
                                     tien,
-                                    '${duLieu.tyGia[tien]?.mua.round() ?? 0}',
-                                    '${duLieu.tyGia[tien]?.ban.round() ?? 0}',
+                                    dinhDangTyGia(duLieu.tyGia[tien]?.mua ?? 0),
+                                    dinhDangTyGia(duLieu.tyGia[tien]?.ban ?? 0),
                                     nhomHangNghin(
                                       (duLieu.quy[tien] ?? 0).round(),
                                     ),
@@ -988,7 +988,7 @@ class _ManDoiTienState extends State<ManDoiTien> {
                     value: d.tien,
                     underline: const SizedBox.shrink(),
                     isExpanded: true,
-                    items: cacTien
+                    items: _dk.duLieu.cacMaTien
                         .map(
                           (t) => DropdownMenuItem(
                             value: t,

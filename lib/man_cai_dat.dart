@@ -110,76 +110,6 @@ class _ManCaiDatState extends State<ManCaiDat> {
     super.dispose();
   }
 
-  Future<void> _doiPinChu() async {
-    // Đổi PIN: xác thực PIN cũ trước (hoiPinChu đặt vai trò chủ),
-    // rồi nhập PIN mới 2 lần.
-    final ok = await hoiPinChu(context, _dk);
-    if (!ok || !mounted) return;
-    final pinMoi = TextEditingController();
-    final pinLai = TextEditingController();
-    var loi = '';
-    final xong = await showIosSheet<bool>(
-      context: context,
-      title: 'Đổi PIN chủ',
-      builder: (ctx, setState) {
-        // Gửi đi (dùng chung cho nút chính và phím Enter ở ô thứ 2).
-        Future<void> gui() async {
-          if (pinMoi.text != pinLai.text) {
-            setState(() => loi = 'Hai lần nhập PIN không giống nhau.');
-            return;
-          }
-          final loiDat = await _dk.datPinChu(pinMoi.text.trim());
-          if (loiDat != null) {
-            setState(() => loi = loiDat);
-            return;
-          }
-          if (ctx.mounted) Navigator.pop(ctx, true);
-        }
-
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SheetField(
-              label: 'PIN mới (4–6 số)',
-              controller: pinMoi,
-              keyboardType: TextInputType.number,
-              obscureText: true,
-              maxLength: 6,
-              autofocus: true,
-              // Enter ở ô đầu thì nhảy xuống ô nhập lại, khỏi dùng chuột.
-              textInputAction: TextInputAction.next,
-              onSubmitted: (_) => FocusScope.of(ctx).nextFocus(),
-            ),
-            const SizedBox(height: 10),
-            SheetField(
-              label: 'Nhập lại PIN mới',
-              controller: pinLai,
-              keyboardType: TextInputType.number,
-              obscureText: true,
-              maxLength: 6,
-              // Enter ở ô này là đổi luôn, giống bấm nút chính.
-              textInputAction: TextInputAction.done,
-              onSubmitted: (_) => gui(),
-            ),
-            if (loi.isNotEmpty) ...[
-              const SizedBox(height: 10),
-              Text(loi, style: const TextStyle(color: iosRed, fontSize: 14)),
-            ],
-            const SizedBox(height: 16),
-            SheetActions(
-              primaryLabel: 'Đổi PIN',
-              onPrimary: gui,
-              onCancel: () => Navigator.pop(ctx, false),
-            ),
-          ],
-        );
-      },
-    );
-    if (xong == true && mounted) {
-      hienThongBao(context, 'Đã đổi PIN chủ.');
-    }
-  }
-
   Future<void> _chonMayIn() async {
     List<Printer> danhSach = [];
     try {
@@ -308,7 +238,7 @@ class _ManCaiDatState extends State<ManCaiDat> {
           ),
           const SizedBox(height: 4),
           Text(
-            'Cửa hàng • PIN',
+            'Cửa hàng • Bảng giá tivi',
             style: const TextStyle(fontSize: 14, color: iosSecondary),
           ),
           const SizedBox(height: 16),
@@ -342,56 +272,6 @@ class _ManCaiDatState extends State<ManCaiDat> {
                     }
                   },
                 ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-          AppCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const AppSectionHeader(
-                  icon: Icons.lock_outline,
-                  title: 'PIN chủ',
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  duLieu.pinHashChu == null
-                      ? 'Chưa đặt PIN chủ. Đặt PIN để mở phần Tỷ giá & Báo cáo.'
-                      : 'Đã đặt PIN chủ. PIN chỉ lưu dạng mã băm, không lưu số PIN gốc.',
-                  style: const TextStyle(fontSize: 14, color: iosSecondary),
-                ),
-                const SizedBox(height: 12),
-                PrimaryButton(
-                  label: duLieu.pinHashChu == null
-                      ? 'Đặt PIN chủ'
-                      : 'Đổi PIN chủ',
-                  onPressed: () async {
-                    if (duLieu.pinHashChu == null) {
-                      final ok = await hoiPinChu(context, _dk);
-                      if (ok) {
-                        widget.lamMoi();
-                        setState(() {});
-                      }
-                    } else {
-                      await _doiPinChu();
-                    }
-                  },
-                ),
-                if (_dk.laChu) ...[
-                  const SizedBox(height: 10),
-                  TintedButton(
-                    label: 'Thoát chủ — về nhân viên',
-                    icon: Icons.logout_outlined,
-                    tint: iosSecondary,
-                    onPressed: () {
-                      _dk.thoatChu();
-                      widget.lamMoi();
-                      setState(() {});
-                      hienThongBao(context, 'Đã thoát về nhân viên.');
-                    },
-                  ),
-                ],
               ],
             ),
           ),

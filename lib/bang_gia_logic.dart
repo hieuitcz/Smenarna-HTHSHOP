@@ -1,6 +1,6 @@
 // Logic bảng giá tivi — port từ Slide Bảng Giá 1.0.21 (bản anh đã
 // duyệt trên máy thật), rút gọn: tỉ giá lấy trực tiếp từ dữ liệu
-// Đổi tiền (EUR/USD/GBP/CHF mua/bán), chữ trên bảng lấy từ
+// Đổi tiền (mọi loại tiền đang dùng), chữ trên bảng lấy từ
 // CaiDatBangGia trong Cài đặt.
 import 'mo_hinh.dart';
 
@@ -34,13 +34,43 @@ String formatBoardDate(DateTime date) {
   return '$d.$m.${date.year}';
 }
 
-/// Thứ tự + tên + cờ 4 loại tiền chính trên bảng.
-const List<({String code, String name, String flag})> cacTienBangGia = [
-  (code: 'EUR', name: 'Euro', flag: 'eu'),
-  (code: 'USD', name: 'Americký dolar', flag: 'us'),
-  (code: 'GBP', name: 'Anglická libra', flag: 'uk'),
-  (code: 'CHF', name: 'Švýcarský frank', flag: 'ch'),
+/// Loại tiền có sẵn để chọn khi thêm (như Slide Bảng Giá):
+/// chọn là tự điền tên/mã/số lượng/cờ, số lượng vẫn nhập tay sửa
+/// được (JPY/HUF mặc định 100).
+class MauLoaiTien {
+  final String code;
+  final String name;
+  final int amount;
+  final String flag;
+  const MauLoaiTien(this.code, this.name, this.amount, this.flag);
+}
+
+const List<MauLoaiTien> mauLoaiTien = [
+  MauLoaiTien('EUR', 'Euro', 1, 'eu'),
+  MauLoaiTien('USD', 'Americký dolar', 1, 'us'),
+  MauLoaiTien('GBP', 'Anglická libra', 1, 'uk'),
+  MauLoaiTien('CHF', 'Švýcarský frank', 1, 'ch'),
+  MauLoaiTien('AUD', 'Australský dolar', 1, 'au'),
+  MauLoaiTien('CAD', 'Kanadský dolar', 1, 'ca'),
+  MauLoaiTien('JPY', 'Japonský jen', 100, 'jp'),
+  MauLoaiTien('PLN', 'Polský zlotý', 1, 'pl'),
+  MauLoaiTien('HUF', 'Maďarský forint', 100, 'hu'),
+  MauLoaiTien('UAH', 'Ukrajinská hřivna', 1, 'ua'),
+  MauLoaiTien('RON', 'Rumunský leu', 1, 'ro'),
+  MauLoaiTien('TRY', 'Turecká lira', 1, 'tr'),
+  MauLoaiTien('CNY', 'Čínský jüan', 1, 'cn'),
+  MauLoaiTien('DKK', 'Dánská koruna', 1, 'dk'),
+  MauLoaiTien('SEK', 'Švédská koruna', 1, 'se'),
+  MauLoaiTien('NOK', 'Norská koruna', 1, 'no'),
 ];
+
+/// Mẫu theo mã (không phân biệt hoa/thường), không có thì null.
+MauLoaiTien? mauTheoMa(String code) {
+  for (final m in mauLoaiTien) {
+    if (m.code == code.toUpperCase()) return m;
+  }
+  return null;
+}
 
 /// Dữ liệu hiện trên bảng giá (rate_board.dart vẽ từ đây).
 class AppSettings {
@@ -80,13 +110,14 @@ class AppSettings {
       footerCz: bg.chuCuoiSec,
       footerEn: bg.chuCuoiAnh,
       currencies: [
-        for (final tien in cacTienBangGia)
+        for (final tien in duLieu.loaiTien)
           CurrencyRate(
-            name: tien.name,
-            code: tien.code,
-            buy: duLieu.tyGia[tien.code]?.mua ?? 0,
-            sell: duLieu.tyGia[tien.code]?.ban ?? 0,
-            flag: tien.flag,
+            name: tien.ten.isEmpty ? tien.ma : tien.ten,
+            code: tien.ma,
+            amount: tien.soLuong < 1 ? 1 : tien.soLuong,
+            buy: duLieu.tyGia[tien.ma]?.mua ?? 0,
+            sell: duLieu.tyGia[tien.ma]?.ban ?? 0,
+            flag: tien.co,
           ),
       ],
     );

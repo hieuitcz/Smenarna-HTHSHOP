@@ -814,20 +814,18 @@ class _ManHinhChinhState extends State<ManHinhChinh>
   Widget build(BuildContext context) {
     final duLieu = _dk.duLieu;
     final homNay = DateTime.now();
-    // Tab Tỷ giá & Báo cáo và tab Cài đặt CHỈ có khi đã là chủ —
-    // nhân viên chỉ thấy 2 tab Đổi tiền và Quỹ & Lịch sử
-    // (giống app chấm công: Cài đặt chỉ hiện khi đăng nhập chủ).
+    // Nhân viên full quyền (anh chốt 29/12/2026): hiện đủ 4 tab,
+    // không khóa PIN.
     final cacMan = <Widget>[
       ManChinh(dieuKhien: _dk, lamMoi: _lamMoi),
       ManQuy(dieuKhien: _dk, lamMoi: _lamMoi),
-      if (_dk.laChu) ManTyGia(dieuKhien: _dk, lamMoi: _lamMoi),
-      if (_dk.laChu)
-        ManCaiDat(
-          dieuKhien: _dk,
-          lamMoi: _lamMoi,
-          taiLai: _taiLai,
-          kiemTraCapNhat: () => _kiemTraCapNhat(tuDong: false),
-        ),
+      ManTyGia(dieuKhien: _dk, lamMoi: _lamMoi),
+      ManCaiDat(
+        dieuKhien: _dk,
+        lamMoi: _lamMoi,
+        taiLai: _taiLai,
+        kiemTraCapNhat: () => _kiemTraCapNhat(tuDong: false),
+      ),
     ];
     // Chặn chỉ số tab kẹt ở tab đã ẩn (phòng khi vừa thoát chủ).
     final tabHien = _tab < cacMan.length ? _tab : 0;
@@ -921,20 +919,18 @@ class _ManHinhChinhState extends State<ManHinhChinh>
                   'Quỹ & Lịch sử',
                   'Tiền mặt • Giao dịch',
                 ),
-                if (_dk.laChu)
-                  _nutTab(
-                    2,
-                    Icons.bar_chart_outlined,
-                    'Tỷ giá & Báo cáo',
-                    'Chủ xem',
-                  ),
-                if (_dk.laChu)
-                  _nutTab(
-                    3,
-                    Icons.settings_outlined,
-                    'Cài đặt',
-                    'Cửa hàng • PIN',
-                  ),
+                _nutTab(
+                  2,
+                  Icons.bar_chart_outlined,
+                  'Tỷ giá & Báo cáo',
+                  'Tỉ giá • Chốt ca',
+                ),
+                _nutTab(
+                  3,
+                  Icons.settings_outlined,
+                  'Cài đặt',
+                  'Cửa hàng • Bảng giá',
+                ),
               ],
             ),
           ),

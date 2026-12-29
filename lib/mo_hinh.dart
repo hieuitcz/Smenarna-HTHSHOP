@@ -25,6 +25,45 @@ Map<String, TyGiaTien> tyGiaMacDinh() => {
   'CHF': const TyGiaTien(mua: 25.02, ban: 26.45),
 };
 
+/// 1 loại tiền app đang dùng: mã, tên hiện trên bảng, số lượng
+/// (1 hoặc 100), cờ. Thứ tự trong danh sách = thứ tự trên bảng
+/// tivi / màn Tỷ giá. Thêm/xóa/đổi thứ tự trong màn Tỷ giá.
+class LoaiTien {
+  String ma;
+  String ten;
+  int soLuong;
+  String co;
+
+  LoaiTien({
+    required this.ma,
+    required this.ten,
+    this.soLuong = 1,
+    this.co = 'none',
+  });
+
+  Map<String, dynamic> toJson() => {
+    'ma': ma,
+    'ten': ten,
+    'soLuong': soLuong,
+    'co': co,
+  };
+
+  factory LoaiTien.fromJson(Map<String, dynamic> json) => LoaiTien(
+    ma: (json['ma'] as String? ?? '').toUpperCase(),
+    ten: json['ten'] as String? ?? '',
+    soLuong: (json['soLuong'] as num?)?.toInt() ?? 1,
+    co: json['co'] as String? ?? 'none',
+  );
+}
+
+/// 4 loại tiền mặc định (đúng bảng anh đang chạy).
+List<LoaiTien> loaiTienMacDinh() => [
+  LoaiTien(ma: 'EUR', ten: 'Euro', co: 'eu'),
+  LoaiTien(ma: 'USD', ten: 'Americký dolar', co: 'us'),
+  LoaiTien(ma: 'GBP', ten: 'Anglická libra', co: 'uk'),
+  LoaiTien(ma: 'CHF', ten: 'Švýcarský frank', co: 'ch'),
+];
+
 /// Quỹ tiền mặt mặc định lúc mới cài: 0 hết.
 /// Chủ nhập số quỹ thật bằng nút Nhập quỹ trong app.
 /// Không điền số mẫu — số quỹ bịa trong bản cũ làm chủ tưởng là số thật.
@@ -429,6 +468,8 @@ class ThongTinPhieu {
 
 /// Toàn bộ dữ liệu app — 1 file JSON doi-tien-bang-gia.json.
 class DuLieu {
+  /// Danh sách loại tiền đang dùng (thứ tự = thứ tự hiện).
+  List<LoaiTien> loaiTien;
   Map<String, TyGiaTien> tyGia;
   Map<String, double> quy;
   List<GiaoDich> giaoDich;
@@ -458,6 +499,7 @@ class DuLieu {
   ThongTinPhieu thongTinPhieu;
 
   DuLieu({
+    List<LoaiTien>? loaiTien,
     required this.tyGia,
     required this.quy,
     required this.giaoDich,
@@ -471,8 +513,12 @@ class DuLieu {
     this.daSuaLechThoiLai = false,
     CaiDatBangGia? bangGia,
     ThongTinPhieu? thongTinPhieu,
-  }) : bangGia = bangGia ?? CaiDatBangGia(),
+  }) : loaiTien = loaiTien ?? loaiTienMacDinh(),
+       bangGia = bangGia ?? CaiDatBangGia(),
        thongTinPhieu = thongTinPhieu ?? ThongTinPhieu();
+
+  /// Mã các loại tiền đang dùng, đúng thứ tự hiện.
+  List<String> get cacMaTien => [for (final t in loaiTien) t.ma];
 
   factory DuLieu.macDinh() => DuLieu(
     tyGia: tyGiaMacDinh(),
@@ -488,6 +534,7 @@ class DuLieu {
   );
 
   Map<String, dynamic> toJson() => {
+    'loaiTien': loaiTien.map((t) => t.toJson()).toList(),
     'tyGia': tyGia.map((k, v) => MapEntry(k, v.toJson())),
     'quy': quy,
     'giaoDich': giaoDich.map((g) => g.toJson()).toList(),
@@ -507,10 +554,35 @@ class DuLieu {
     final duLieu = DuLieu.macDinh();
     final tyGiaRaw = json['tyGia'] as Map<String, dynamic>? ?? {};
     tyGiaRaw.forEach((k, v) {
-      if (cacTien.contains(k)) {
-        duLieu.tyGia[k] = TyGiaTien.fromJson(v as Map<String, dynamic>);
+      // Nhận mọi mã tiền (kể cả loại mới thêm), không lọc cứng 4 loại.
+      if (v is Map<String, dynamic>) {
+        duLieu.tyGia[k.toUpperCase()] = TyGiaTien.fromJson(v);
       }
     });
+    // Danh sách loại tiền: file mới có sẵn; file cũ chưa có thì
+    // dựng từ 4 loại mặc định + mã lạ nào có trong tỉ giá.
+    final loaiRaw = json['loaiTien'] as List?;
+    final coDanhSachLoai = loaiRaw != null && loaiRaw.isNotEmpty;
+    if (coDanhSachLoai) {
+      duLieu.loaiTien = [
+        for (final e in loaiRaw)
+          if (e is Map<String, dynamic>) LoaiTien.fromJson(e),
+      ].where((t) => t.ma.isNotEmpty).toList();
+    }
+    if (duLieu.loaiTien.isEmpty) duLieu.loaiTien = loaiTienMacDinh();
+    // Chỉ file cũ (chưa có danh sách) mới tự thêm mã lạ trong tỉ
+    // giá; file mới đã xóa loại nào thì loại đó ở lại ngoài danh
+    // sách dù tỉ giá cũ vẫn còn trong dữ liệu.
+    for (final ma in coDanhSachLoai ? const <String>[] : duLieu.tyGia.keys) {
+      if (!duLieu.cacMaTien.contains(ma)) {
+        duLieu.loaiTien.add(LoaiTien(ma: ma, ten: ma));
+      }
+    }
+    // Loại nào cũng có ô tỉ giá + ô quỹ để dùng ngay.
+    for (final t in duLieu.loaiTien) {
+      duLieu.tyGia.putIfAbsent(t.ma, () => const TyGiaTien(mua: 0, ban: 0));
+      duLieu.quy.putIfAbsent(t.ma, () => 0);
+    }
     final quyRaw = json['quy'] as Map<String, dynamic>? ?? {};
     quyRaw.forEach((k, v) {
       duLieu.quy[k] = (v as num?)?.toDouble() ?? 0;

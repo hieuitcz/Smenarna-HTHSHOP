@@ -446,7 +446,7 @@ Future<Uint8List> veBaoCaoNgayPdf(
                 _oBaoCao('Lãi (Kč)', true),
               ],
             ),
-            for (final tien in cacTien)
+            for (final tien in baoCao.theoTien.keys)
               pw.TableRow(
                 children: [
                   _oBaoCao(tien, false),

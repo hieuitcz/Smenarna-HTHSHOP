@@ -160,11 +160,11 @@ class ManChinh extends StatelessWidget {
                             laTieuDe: true,
                           ),
                           const Divider(height: 8),
-                          for (final tien in cacTien)
+                          for (final tien in duLieu.cacMaTien)
                             _hangTyGia(
                               tien,
-                              '${duLieu.tyGia[tien]?.mua.round() ?? 0}',
-                              '${duLieu.tyGia[tien]?.ban.round() ?? 0}',
+                              dinhDangTyGia(duLieu.tyGia[tien]?.mua ?? 0),
+                              dinhDangTyGia(duLieu.tyGia[tien]?.ban ?? 0),
                             ),
                           const SizedBox(height: 8),
                           const Center(
@@ -194,46 +194,28 @@ class ManChinh extends StatelessWidget {
                             ),
                           ),
                           const SizedBox(height: 10),
-                          Row(
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
                             children: [
-                              Expanded(
+                              SizedBox(
+                                width: 220,
                                 child: _oQuy(
                                   'Kč',
                                   dinhDangKc(duLieu.quy['Kc'] ?? 0),
                                 ),
                               ),
-                              Expanded(
-                                child: _oQuy(
-                                  'EUR',
-                                  dinhDangNgoaiTe(
-                                    duLieu.quy['EUR'] ?? 0,
-                                    'EUR',
+                              for (final tien in duLieu.cacMaTien)
+                                SizedBox(
+                                  width: 220,
+                                  child: _oQuy(
+                                    tien,
+                                    dinhDangNgoaiTe(
+                                      duLieu.quy[tien] ?? 0,
+                                      tien,
+                                    ),
                                   ),
                                 ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: _oQuy(
-                                  'USD',
-                                  dinhDangNgoaiTe(
-                                    duLieu.quy['USD'] ?? 0,
-                                    'USD',
-                                  ),
-                                ),
-                              ),
-                              Expanded(
-                                child: _oQuy(
-                                  'GBP',
-                                  dinhDangNgoaiTe(
-                                    duLieu.quy['GBP'] ?? 0,
-                                    'GBP',
-                                  ),
-                                ),
-                              ),
                             ],
                           ),
                         ],

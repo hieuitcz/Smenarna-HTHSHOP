@@ -1,14 +1,14 @@
 // Màn Tỷ giá & Báo cáo — theo mockup man-ty-gia-bao-cao.png (v2):
 // bảng tỷ giá chủ sửa được + chốt ca hôm nay + lãi từng loại tiền.
-// Nhân viên CHỈ xem được bảng tỷ giá, không thấy nút sửa, nút báo
-// cáo, nút chốt ca — các phần đó chỉ hiện khi đã đăng nhập chủ.
-// (Theo skill tiered_role_visibility: ẩn hẳn, không hiện rồi khóa.)
+// Nhân viên full quyền (anh chốt 29/12/2026): sửa tỉ giá, thêm/
+// xóa/đổi thứ tự loại tiền, báo cáo, chốt ca — không khóa PIN.
 import 'dart:io';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'bang_gia_logic.dart';
 import 'dieu_khien.dart';
 import 'dinh_dang.dart';
 import 'ho_tro_ui.dart';
@@ -33,6 +33,15 @@ class _ManTyGiaState extends State<ManTyGia> {
   final Map<String, TextEditingController> _ban = {};
   bool _dangLuuGia = false;
 
+  // Thêm loại tiền: chọn mẫu có sẵn hoặc Tự nhập.
+  String _mauChon = 'tu-nhap';
+  final _themMa = TextEditingController();
+  final _themTen = TextEditingController();
+  final _themSoLuong = TextEditingController(text: '1');
+  final _themMua = TextEditingController();
+  final _themBan = TextEditingController();
+  String _themCo = 'none';
+
   @override
   void initState() {
     super.initState();
@@ -45,12 +54,12 @@ class _ManTyGiaState extends State<ManTyGia> {
     }
     _mua.clear();
     _ban.clear();
-    for (final tien in cacTien) {
+    for (final tien in _dk.duLieu.cacMaTien) {
       _mua[tien] = TextEditingController(
-        text: (_dk.duLieu.tyGia[tien]?.mua ?? 0).round().toString(),
+        text: dinhDangTyGia(_dk.duLieu.tyGia[tien]?.mua ?? 0),
       );
       _ban[tien] = TextEditingController(
-        text: (_dk.duLieu.tyGia[tien]?.ban ?? 0).round().toString(),
+        text: dinhDangTyGia(_dk.duLieu.tyGia[tien]?.ban ?? 0),
       );
     }
   }
@@ -60,13 +69,89 @@ class _ManTyGiaState extends State<ManTyGia> {
     for (final c in [..._mua.values, ..._ban.values]) {
       c.dispose();
     }
+    for (final c in [_themMa, _themTen, _themSoLuong, _themMua, _themBan]) {
+      c.dispose();
+    }
     super.dispose();
+  }
+
+  /// Chọn mẫu loại tiền có sẵn: tự điền tên/mã/số lượng/cờ.
+  void _chonMau(String? giaTri) {
+    if (giaTri == null) return;
+    setState(() {
+      _mauChon = giaTri;
+      final mau = mauTheoMa(giaTri);
+      if (mau != null) {
+        _themMa.text = mau.code;
+        _themTen.text = mau.name;
+        _themSoLuong.text = '${mau.amount}';
+        _themCo = mau.flag;
+      } else {
+        _themCo = 'none';
+      }
+    });
+  }
+
+  Future<void> _themLoaiTien() async {
+    final mua = docSoTien(_themMua.text);
+    final ban = docSoTien(_themBan.text);
+    if (mua == null || ban == null) {
+      hienThongBao(context, 'Nhập giá mua/bán cho loại tiền mới.', loi: true);
+      return;
+    }
+    final loi = await _dk.themLoaiTien(
+      LoaiTien(
+        ma: _themMa.text,
+        ten: _themTen.text.trim(),
+        soLuong: int.tryParse(_themSoLuong.text.trim()) ?? 1,
+        co: _themCo,
+      ),
+      mua,
+      ban,
+    );
+    if (!mounted) return;
+    if (loi != null) {
+      hienThongBao(context, loi, loi: true);
+      return;
+    }
+    _themMa.clear();
+    _themTen.clear();
+    _themSoLuong.text = '1';
+    _themMua.clear();
+    _themBan.clear();
+    _mauChon = 'tu-nhap';
+    _themCo = 'none';
+    _napGiaVaoO();
+    widget.lamMoi();
+    setState(() {});
+    hienThongBao(context, 'Đã thêm loại tiền. Bảng tivi tự hiện theo.');
+  }
+
+  Future<void> _xoaLoaiTien(String ma) async {
+    final dongY = await hoiXacNhan(
+      context,
+      tieuDe: 'Xóa loại tiền $ma?',
+      noiDung:
+          '$ma sẽ không hiện trên bảng tivi và không đổi được nữa. '
+          'Giao dịch và quỹ cũ của $ma vẫn giữ nguyên trong dữ liệu.',
+      nutDongY: 'Xóa',
+    );
+    if (!dongY) return;
+    final loi = await _dk.xoaLoaiTien(ma);
+    if (!mounted) return;
+    if (loi != null) {
+      hienThongBao(context, loi, loi: true);
+      return;
+    }
+    _napGiaVaoO();
+    widget.lamMoi();
+    setState(() {});
   }
 
   Future<void> _luuTyGia() async {
     if (_dangLuuGia) return;
     final moi = <String, TyGiaTien>{};
-    for (final tien in cacTien) {
+    for (final tien in _dk.duLieu.cacMaTien) {
       final mua = docSoTien(_mua[tien]!.text);
       final ban = docSoTien(_ban[tien]!.text);
       if (mua == null || ban == null) {
@@ -180,25 +265,11 @@ class _ManTyGiaState extends State<ManTyGia> {
                   ),
                 ),
               ),
-              if (laChu)
-                const Chip(
-                  label: Text(
-                    'CHỦ',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                    ),
-                  ),
-                  backgroundColor: iosIndigo,
-                ),
             ],
           ),
           const SizedBox(height: 4),
           Text(
-            laChu
-                ? 'Hôm nay, ${dinhDangNgaySec(_ngay)} • Chốt ca 17:30'
-                : 'Bảng tỷ giá hôm nay — nhân viên chỉ xem',
+            'Hôm nay, ${dinhDangNgaySec(_ngay)} • Chốt ca 17:30',
             style: const TextStyle(fontSize: 14, color: iosSecondary),
           ),
           const SizedBox(height: 16),
@@ -227,9 +298,8 @@ class _ManTyGiaState extends State<ManTyGia> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  laChu
-                      ? 'Chỉ chủ sửa được. Nhân viên chỉ xem bảng, không thấy màn này.'
-                      : 'Muốn sửa tỷ giá, bấm nút đăng nhập chủ ở đầu trang.',
+                  'Sửa giá rồi bấm Lưu tỷ giá — bảng tivi đổi theo ngay. '
+                  'Thêm/xóa/đổi thứ tự loại tiền ở dưới bảng này.',
                   style: const TextStyle(fontSize: 12, color: iosSecondary),
                 ),
                 const SizedBox(height: 10),
@@ -241,7 +311,7 @@ class _ManTyGiaState extends State<ManTyGia> {
                   laTieuDe: true,
                 ),
                 const Divider(height: 8),
-                for (final tien in cacTien)
+                for (var i = 0; i < _dk.duLieu.loaiTien.length; i++)
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 6),
                     child: Row(
@@ -250,10 +320,10 @@ class _ManTyGiaState extends State<ManTyGia> {
                           flex: 1,
                           child: Row(
                             children: [
-                              coTien(tien),
+                              coTien(_dk.duLieu.loaiTien[i].ma),
                               const SizedBox(width: 8),
                               Text(
-                                tien,
+                                _dk.duLieu.loaiTien[i].ma,
                                 style: const TextStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.bold,
@@ -265,7 +335,7 @@ class _ManTyGiaState extends State<ManTyGia> {
                         Expanded(
                           flex: 2,
                           child: Text(
-                            tenTien[tien] ?? tien,
+                            _dk.duLieu.loaiTien[i].ten,
                             style: const TextStyle(fontSize: 14),
                           ),
                         ),
@@ -273,19 +343,9 @@ class _ManTyGiaState extends State<ManTyGia> {
                           flex: 2,
                           child: Column(
                             children: [
-                              laChu
-                                  ? _oGia(_mua[tien]!)
-                                  : Text(
-                                      '${_dk.duLieu.tyGia[tien]?.mua.round() ?? 0}',
-                                      textAlign: TextAlign.center,
-                                      style: const TextStyle(
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                              // Giá mua tiền cũ (mua − 2) để chủ đối chiếu.
+                              _oGia(_mua[_dk.duLieu.loaiTien[i].ma]!),
                               Text(
-                                'tiền cũ: ${tyGiaMuaTienCu(_dk.duLieu.tyGia[tien]?.mua ?? 0).round()}',
+                                'tiền cũ: ${dinhDangTyGia(tyGiaMuaTienCu(_dk.duLieu.tyGia[_dk.duLieu.loaiTien[i].ma]?.mua ?? 0))}',
                                 textAlign: TextAlign.center,
                                 style: const TextStyle(
                                   fontSize: 12,
@@ -295,18 +355,42 @@ class _ManTyGiaState extends State<ManTyGia> {
                             ],
                           ),
                         ),
+                        const SizedBox(width: 8),
                         Expanded(
                           flex: 2,
-                          child: laChu
-                              ? _oGia(_ban[tien]!)
-                              : Text(
-                                  '${_dk.duLieu.tyGia[tien]?.ban.round() ?? 0}',
-                                  textAlign: TextAlign.center,
-                                  style: const TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
+                          child: _oGia(_ban[_dk.duLieu.loaiTien[i].ma]!),
+                        ),
+                        IconButton(
+                          tooltip: 'Đưa lên',
+                          icon: const Icon(Icons.arrow_upward, size: 18),
+                          onPressed: i == 0
+                              ? null
+                              : () async {
+                                  await _dk.doiThuTuLoaiTien(i, -1);
+                                  widget.lamMoi();
+                                  setState(() {});
+                                },
+                        ),
+                        IconButton(
+                          tooltip: 'Đưa xuống',
+                          icon: const Icon(Icons.arrow_downward, size: 18),
+                          onPressed: i == _dk.duLieu.loaiTien.length - 1
+                              ? null
+                              : () async {
+                                  await _dk.doiThuTuLoaiTien(i, 1);
+                                  widget.lamMoi();
+                                  setState(() {});
+                                },
+                        ),
+                        IconButton(
+                          tooltip: 'Xóa loại tiền',
+                          icon: const Icon(
+                            Icons.delete_outline,
+                            size: 18,
+                            color: iosRed,
+                          ),
+                          onPressed: () =>
+                              _xoaLoaiTien(_dk.duLieu.loaiTien[i].ma),
                         ),
                       ],
                     ),
@@ -325,7 +409,100 @@ class _ManTyGiaState extends State<ManTyGia> {
               ],
             ),
           ),
-          // Phần báo cáo + chốt ca: CHỈ CHỦ thấy.
+          const SizedBox(height: 16),
+          AppCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text(
+                  'Thêm loại tiền',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: iosLabel,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                const Text(
+                  'Chọn loại tiền có sẵn là tự điền tên/mã/số lượng/cờ. '
+                  'Số lượng nhập tay (vd JPY, HUF là 100). Thêm xong '
+                  'loại tiền hiện trên bảng tivi và đổi tiền được luôn.',
+                  style: TextStyle(fontSize: 12, color: iosSecondary),
+                ),
+                const SizedBox(height: 10),
+                DropdownButtonFormField<String>(
+                  value: _mauChon,
+                  decoration: const InputDecoration(
+                    labelText: 'Loại tiền',
+                    border: OutlineInputBorder(),
+                  ),
+                  items: [
+                    for (final mau in mauLoaiTien)
+                      DropdownMenuItem(
+                        value: mau.code,
+                        child: Text('${mau.code} — ${mau.name}'),
+                      ),
+                    const DropdownMenuItem(
+                      value: 'tu-nhap',
+                      child: Text('Tự nhập…'),
+                    ),
+                  ],
+                  onChanged: _chonMau,
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: SheetField(label: 'Mã tiền', controller: _themMa),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      flex: 2,
+                      child: SheetField(
+                        label: 'Tên tiền',
+                        controller: _themTen,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: SheetField(
+                        label: 'Số lượng',
+                        controller: _themSoLuong,
+                        keyboardType: TextInputType.number,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: SheetField(
+                        label: 'Giá mua (Kč)',
+                        controller: _themMua,
+                        keyboardType: TextInputType.number,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: SheetField(
+                        label: 'Giá bán (Kč)',
+                        controller: _themBan,
+                        keyboardType: TextInputType.number,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                PrimaryButton(
+                  label: 'Thêm loại tiền',
+                  icon: Icons.add,
+                  onPressed: _themLoaiTien,
+                ),
+              ],
+            ),
+          ),
+          // Phần báo cáo + chốt ca.
           if (laChu && baoCao != null) ...[
             const SizedBox(height: 16),
             Row(
@@ -415,7 +592,7 @@ class _ManTyGiaState extends State<ManTyGia> {
                     laTieuDe: true,
                   ),
                   const Divider(height: 8),
-                  for (final tien in cacTien)
+                  for (final tien in baoCao.theoTien.keys)
                     _hangBaoCao(
                       tien,
                       dinhDangKc(baoCao.theoTien[tien]!.muaVao),
@@ -453,34 +630,6 @@ class _ManTyGiaState extends State<ManTyGia> {
                   ),
                 ),
               ],
-            ),
-          ],
-          if (!laChu) ...[
-            const SizedBox(height: 16),
-            AppCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Text(
-                    'Phần báo cáo và chốt ca chỉ chủ mới xem được.',
-                    style: TextStyle(fontSize: 15, color: iosLabel),
-                  ),
-                  const SizedBox(height: 10),
-                  PrimaryButton(
-                    label: 'Đăng nhập chủ',
-                    icon: Icons.lock_outline,
-                    onPressed: () async {
-                      final ok = await hoiPinChu(context, _dk);
-                      if (ok) {
-                        widget.lamMoi();
-                        setState(() {
-                          _napGiaVaoO();
-                        });
-                      }
-                    },
-                  ),
-                ],
-              ),
             ),
           ],
         ],

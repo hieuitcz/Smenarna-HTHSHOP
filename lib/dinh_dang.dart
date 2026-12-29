@@ -3,8 +3,18 @@
 // Số tiền viết theo kiểu Séc: nhóm hàng nghìn bằng dấu cách,
 // ngày dạng "21. 11. 2026".
 
-/// Các loại ngoại tệ app hỗ trợ (thứ tự hiện trên bảng tỷ giá).
+/// 4 loại tiền mặc định lúc mới cài. Danh sách thật đang dùng nằm
+/// trong DuLieu.loaiTien (thêm/xóa/đổi thứ tự được).
 const List<String> cacTien = ['USD', 'EUR', 'GBP', 'CHF'];
+
+/// Hiện tỉ giá gọn: 22 -> "22", 25.02 -> "25,02", 23.5 -> "23,5".
+String dinhDangTyGia(double gia) {
+  var s = gia.toStringAsFixed(2);
+  if (s.contains('.')) {
+    s = s.replaceAll(RegExp(r'0+$'), '').replaceAll(RegExp(r'\.$'), '');
+  }
+  return s.replaceAll('.', ',');
+}
 
 /// Tiền cũ (series cũ) lúc quầy MUA vào thì tỷ giá mua giảm đúng 2 Kč
 /// (vd USD mua 19 → tiền cũ 17, EUR 22 → 20, GBP 24 → 22).

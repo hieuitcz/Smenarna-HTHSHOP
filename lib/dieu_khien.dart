@@ -41,9 +41,11 @@ class DieuKhien {
   final KhoDuLieu kho;
   DuLieu duLieu = DuLieu.macDinh();
 
-  /// Vai trò trong phiên: false = nhân viên (mặc định), true = chủ.
-  /// Chỉ lưu trong bộ nhớ — đóng app là về nhân viên.
-  bool laChu = false;
+  /// Nhân viên dùng full quyền như chủ (anh chốt 29/12/2026):
+  /// không khóa PIN, không phân quyền — luôn true. Giữ biến này để
+  /// các màn cũ không phải sửa từng chỗ; giao diện không hiện chữ
+  /// phân quyền nào.
+  bool laChu = true;
 
   /// Điều khiển cửa sổ chiếu bảng giá tivi.
   final DieuKhienChieu chieu = DieuKhienChieu();
@@ -120,9 +122,9 @@ class DieuKhien {
     return false;
   }
 
-  /// Thoát vai trò chủ, về nhân viên.
+  /// Không còn phân quyền nên thoát cũng vẫn full quyền.
   void thoatChu() {
-    laChu = false;
+    laChu = true;
   }
 
   // ---------- Tỷ giá ----------
@@ -136,8 +138,7 @@ class DieuKhien {
   /// Lưu tỷ giá mới. CHỈ CHỦ mới được — kiểm tra lại quyền ở đây,
   /// không chỉ ở lúc mở màn hình. Trả về lỗi hoặc null nếu ok.
   Future<String?> luuTyGia(Map<String, TyGiaTien> moi) async {
-    if (!laChu) return 'Không lưu được tỷ giá.';
-    for (final tien in cacTien) {
+    for (final tien in duLieu.cacMaTien) {
       final tyGia = moi[tien];
       if (tyGia == null || tyGia.mua <= 0 || tyGia.ban <= 0) {
         return 'Tỷ giá $tien phải lớn hơn 0.';
@@ -146,7 +147,7 @@ class DieuKhien {
         return 'Giá bán $tien phải lớn hơn giá mua.';
       }
     }
-    duLieu.tyGia = Map<String, TyGiaTien>.from(moi);
+    duLieu.tyGia = {...duLieu.tyGia, ...moi};
     duLieu.lichSuTyGia.add(
       LichSuTyGia(
         ngay: DateTime.now(),
@@ -230,7 +231,6 @@ class DieuKhien {
   ///   thì không xóa được đơn mua nữa — ngoại tệ đã đi rồi).
   /// Trả về lỗi hoặc null nếu ok.
   Future<String?> xoaGiaoDich(GiaoDich giaoDich) async {
-    if (!laChu) return 'Chỉ chủ mới xóa được đơn.';
     // Lấy đơn đang lưu trong dữ liệu (bản mới nhất), không tin
     // cờ daChotCa trên đối tượng gọi truyền vào — đối tượng đó
     // có thể là bản cũ từ trước khi chốt ca.
@@ -348,7 +348,7 @@ class DieuKhien {
     var lai = 0.0;
     var daChot = false;
     final theoTien = <String, ({int muaVao, int banRa, double lai})>{};
-    for (final tien in cacTien) {
+    for (final tien in duLieu.cacMaTien) {
       theoTien[tien] = (muaVao: 0, banRa: 0, lai: 0);
     }
     for (final g in danhSach) {
@@ -360,7 +360,8 @@ class DieuKhien {
         lai += g.lai;
       }
       for (final d in g.dong) {
-        final cu = theoTien[d.tien]!;
+        // Loại tiền đã xóa khỏi danh sách vẫn tính báo cáo.
+        final cu = theoTien[d.tien] ?? (muaVao: 0, banRa: 0, lai: 0);
         if (g.loai == 'MUA') {
           theoTien[d.tien] = (
             muaVao: cu.muaVao + d.thanhTien,
@@ -390,7 +391,6 @@ class DieuKhien {
   /// Chốt ca ngày đã chọn: đánh dấu các giao dịch ngày đó đã chốt.
   /// CHỈ CHỦ mới được. Trả về lỗi hoặc null nếu ok.
   Future<String?> chotCa(DateTime ngay) async {
-    if (!laChu) return 'Không chốt ca được.';
     final danhSach = giaoDichNgay(ngay);
     if (danhSach.isEmpty) return 'Ngày này chưa có giao dịch nào.';
     for (var i = 0; i < duLieu.giaoDich.length; i++) {
@@ -401,6 +401,51 @@ class DieuKhien {
     }
     await luu();
     return null;
+  }
+
+  // ---------- Thêm / xóa / đổi thứ tự loại tiền ----------
+
+  /// Thêm loại tiền mới kèm tỉ giá mua/bán. Trả lỗi hoặc null.
+  Future<String?> themLoaiTien(LoaiTien loai, double mua, double ban) async {
+    final ma = loai.ma.trim().toUpperCase();
+    if (ma.isEmpty) return 'Chưa nhập mã tiền.';
+    if (duLieu.cacMaTien.contains(ma)) return 'Đã có loại tiền $ma rồi.';
+    if (mua <= 0 || ban <= 0) return 'Tỷ giá $ma phải lớn hơn 0.';
+    if (ban <= mua) return 'Giá bán $ma phải lớn hơn giá mua.';
+    loai.ma = ma;
+    if (loai.ten.trim().isEmpty) loai.ten = ma;
+    if (loai.soLuong < 1) loai.soLuong = 1;
+    duLieu.loaiTien.add(loai);
+    duLieu.tyGia[ma] = TyGiaTien(mua: mua, ban: ban);
+    duLieu.quy.putIfAbsent(ma, () => 0);
+    await luu();
+    return null;
+  }
+
+  /// Xóa loại tiền khỏi danh sách (tỉ giá/quỹ/giao dịch cũ giữ
+  /// nguyên trong dữ liệu, chỉ không hiện/đổi nữa).
+  Future<String?> xoaLoaiTien(String ma) async {
+    if (duLieu.loaiTien.length <= 1) {
+      return 'Phải giữ ít nhất 1 loại tiền.';
+    }
+    duLieu.loaiTien.removeWhere((t) => t.ma == ma);
+    await luu();
+    return null;
+  }
+
+  /// Đổi thứ tự loại tiền lên/xuống 1 nấc (thứ tự trên bảng tivi).
+  Future<void> doiThuTuLoaiTien(int chiSo, int huong) async {
+    final dich = chiSo + huong;
+    if (chiSo < 0 ||
+        chiSo >= duLieu.loaiTien.length ||
+        dich < 0 ||
+        dich >= duLieu.loaiTien.length) {
+      return;
+    }
+    final tam = duLieu.loaiTien[chiSo];
+    duLieu.loaiTien[chiSo] = duLieu.loaiTien[dich];
+    duLieu.loaiTien[dich] = tam;
+    await luu();
   }
 
   // ---------- Cài đặt ----------

@@ -72,9 +72,7 @@ class _ManQuyState extends State<ManQuy> {
               underline: const SizedBox.shrink(),
               items: [
                 'Kc',
-                'EUR',
-                'USD',
-                'GBP',
+                ..._dk.duLieu.cacMaTien,
               ].map((t) => DropdownMenuItem(value: t, child: Text(t))).toList(),
               onChanged: (moi) {
                 if (moi != null) setState(() => loaiTien = moi);
@@ -138,9 +136,7 @@ class _ManQuyState extends State<ManQuy> {
     final quyHien = _dk.duLieu.quy;
     final conTien = [
       'Kc',
-      'EUR',
-      'USD',
-      'GBP',
+      ..._dk.duLieu.cacMaTien,
     ].where((t) => (quyHien[t] ?? 0) > 0).toList();
     if (conTien.isEmpty) {
       hienThongBao(context, 'Quỹ đang bằng 0, không có gì để rút.');
@@ -196,7 +192,7 @@ class _ManQuyState extends State<ManQuy> {
               // Đọc số quỹ tươi ngay lúc bấm, không dùng số đã hiện
               // từ lúc mở sheet.
               final quyMoi = _dk.duLieu.quy;
-              for (final t in ['Kc', 'EUR', 'USD', 'GBP']) {
+              for (final t in ['Kc', ..._dk.duLieu.cacMaTien]) {
                 final so = quyMoi[t] ?? 0;
                 if (so <= 0) continue;
                 final loiLuu = await _dk.nhapRutQuy(
@@ -464,42 +460,27 @@ class _ManQuyState extends State<ManQuy> {
                   ),
                 ),
                 const SizedBox(height: 10),
-                Row(
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
                   children: [
-                    Expanded(
+                    SizedBox(
+                      width: 220,
                       child: _oQuy(
                         'Kč',
                         dinhDangKc(duLieu.quy['Kc'] ?? 0),
                         'Tiền Séc',
                       ),
                     ),
-                    Expanded(
-                      child: _oQuy(
-                        'EUR',
-                        dinhDangNgoaiTe(duLieu.quy['EUR'] ?? 0, 'EUR'),
-                        'Euro',
+                    for (final tien in duLieu.loaiTien)
+                      SizedBox(
+                        width: 220,
+                        child: _oQuy(
+                          tien.ma,
+                          dinhDangNgoaiTe(duLieu.quy[tien.ma] ?? 0, tien.ma),
+                          tien.ten,
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _oQuy(
-                        'USD',
-                        dinhDangNgoaiTe(duLieu.quy['USD'] ?? 0, 'USD'),
-                        'Đô la Mỹ',
-                      ),
-                    ),
-                    Expanded(
-                      child: _oQuy(
-                        'GBP',
-                        dinhDangNgoaiTe(duLieu.quy['GBP'] ?? 0, 'GBP'),
-                        'Bảng Anh',
-                        canhBao: (duLieu.quy['GBP'] ?? 0) < 500,
-                      ),
-                    ),
                   ],
                 ),
                 // Nhập/rút quỹ: nhân viên cũng làm được — chủ đưa
