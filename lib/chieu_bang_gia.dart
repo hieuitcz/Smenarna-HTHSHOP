@@ -8,10 +8,10 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:screen_retriever/screen_retriever.dart';
 import 'package:window_manager/window_manager.dart';
 
 import 'bang_gia_logic.dart';
+import 'man_hinh_win32.dart';
 import 'mo_hinh.dart';
 import 'rate_board.dart';
 
@@ -95,44 +95,49 @@ Future<bool> datKhoiDongCungWindows(bool bat) async {
 // ---------- Cửa sổ bảng giá (tiến trình phụ) ----------
 
 /// Đặt cửa sổ bảng giá toàn màn hình trên màn đã chọn:
-/// 'auto' = màn phụ đầu tiên (không phải màn chính), '1'/'2'... =
-/// màn số đó. Chỉ có 1 màn thì chiếu luôn màn đó.
+/// 'auto' = màn phụ đầu tiên (tivi, không phải màn chính),
+/// '1'/'2'/'3' = màn số đó. Chỉ có 1 màn thì chiếu luôn màn đó.
+///
+/// Trình tự như Slide Bảng Giá 1.0.21 (đã đúng trên máy thật):
+/// chờ cửa sổ sẵn sàng -> bỏ khung -> hiện -> MoveWindow (Win32)
+/// tới đúng rect vật lý của màn đích. KHÔNG dùng screen_retriever
+/// (tọa độ sai trên máy cửa hàng) và KHÔNG setFullScreen (ghim cửa
+/// sổ vào màn máy tính nó đang đứng — lỗi bản 1.0.2).
 Future<void> datCuaSoBangGia(String manChieu) async {
   await windowManager.ensureInitialized();
-  Display? man;
   try {
-    final cacMan = await screenRetriever.getAllDisplays();
-    final manChinh = await screenRetriever.getPrimaryDisplay();
-    if (cacMan.isNotEmpty) {
-      final so = int.tryParse(manChieu);
-      if (so != null && so >= 1) {
-        man = cacMan[(so - 1).clamp(0, cacMan.length - 1)];
-      } else {
-        man = cacMan.firstWhere(
-          (m) => m.id != manChinh.id,
-          orElse: () => manChinh,
-        );
+    await windowManager.waitUntilReadyToShow(
+      const WindowOptions(title: 'Bảng Giá', backgroundColor: Colors.black),
+    );
+    await windowManager.setTitle('Bảng Giá');
+    try {
+      await windowManager.setAsFrameless();
+    } catch (_) {}
+    await windowManager.show();
+    var daDoi = false;
+    if (Platform.isWindows) {
+      final cacMan = await docDanhSachManHinh();
+      if (cacMan.isNotEmpty) {
+        final man = cacMan[chonManChieu(cacMan, manChieu)];
+        daDoi = await doiCuaSoToiKhung(man.rect);
       }
     }
-  } catch (_) {
-    man = null;
-  }
-  final options = WindowOptions(
-    title: 'Bảng Giá',
-    backgroundColor: Colors.black,
-    skipTaskbar: false,
-  );
-  await windowManager.waitUntilReadyToShow(options, () async {
-    if (man != null) {
-      final viTri = man.visiblePosition ?? Offset.zero;
-      final co = man.visibleSize ?? man.size;
-      await windowManager.setPosition(viTri);
-      await windowManager.setSize(co);
+    if (!daDoi) {
+      // Không đọc được màn hình Win32: toàn màn hình tại chỗ còn
+      // hơn cửa sổ nhỏ lơ lửng.
+      try {
+        await windowManager.setFullScreen(true);
+      } catch (_) {}
     }
-    await windowManager.setFullScreen(true);
-    await windowManager.show();
     await windowManager.focus();
-  });
+  } catch (_) {
+    // Lỗi gì cũng hiện cửa sổ lên, không bao giờ chiếu mà không
+    // thấy bảng giá.
+    try {
+      await windowManager.show();
+      await windowManager.focus();
+    } catch (_) {}
+  }
 }
 
 /// Màn bảng giá toàn màn hình: đọc lại file dữ liệu mỗi giây,
