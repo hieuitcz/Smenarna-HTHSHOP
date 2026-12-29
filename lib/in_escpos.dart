@@ -159,6 +159,28 @@ List<String> ngatDong48(String doan, [int rong = rongPhieuEscPos]) {
   return dong;
 }
 
+/// Căn đều 2 mép 1 dòng: giãn khoảng trắng giữa các từ cho đủ
+/// [rong] ký tự (dòng cuối đoạn không căn, giữ nguyên).
+String canDeuHaiBen(String dong, int rong) {
+  final tu = dong.split(' ').where((t) => t.isNotEmpty).toList();
+  if (tu.length < 2) return dong;
+  final tongChu = tu.fold<int>(0, (tong, t) => tong + t.length);
+  final khoangTrong = rong - tongChu;
+  if (khoangTrong < tu.length - 1) return dong;
+  final moiKhoang = khoangTrong ~/ (tu.length - 1);
+  var du = khoangTrong % (tu.length - 1);
+  final out = StringBuffer(tu.first);
+  for (var i = 1; i < tu.length; i++) {
+    var soKhoang = moiKhoang;
+    if (du > 0) {
+      soKhoang++;
+      du--;
+    }
+    out.write('${' ' * soKhoang}${tu[i]}');
+  }
+  return out.toString();
+}
+
 /// Dựng các dòng phiếu đúng bố cục/mẫu chữ phiếu PDF hiện tại
 /// (mẫu FORTIA): đầu công ty/chi nhánh, tiêu đề, số phiếu,
 /// ngày giờ, bảng, poplatek, zaokr., čistá částka, giờ mở cửa,
@@ -176,9 +198,14 @@ List<DongPhieu> dongPhieuEscPos(DuLieu duLieu, GiaoDich giaoDich) {
 
   // Đoạn khiếu nại/điều khoản in font B nhỏ hơn phần chính
   // (anh báo chữ điều khoản hơi to 29.12.2026), ngắt dòng theo
-  // bề rộng font B 64 ký tự.
+  // bề rộng font B 64 ký tự, căn đều 2 mép như phiếu mẫu (anh
+  // bổ sung 29.12.2026) — trừ dòng cuối mỗi đoạn.
   void doan(String s) {
-    for (final d in ngatDong48(s, rongPhieuEscPosNho)) {
+    final cacDong = ngatDong48(s, rongPhieuEscPosNho);
+    for (var i = 0; i < cacDong.length; i++) {
+      final d = i < cacDong.length - 1
+          ? canDeuHaiBen(cacDong[i], rongPhieuEscPosNho)
+          : cacDong[i];
       them(d, nho: true);
     }
     trong();

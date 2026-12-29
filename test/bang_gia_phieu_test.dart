@@ -164,18 +164,45 @@ void main() {
     }
     // Điều khoản in font B nhỏ, phần chính font thường.
     expect(
-      dong.firstWhere((d) => d.noiDung.startsWith('1. Zákazník')).nho,
+      dong
+          .firstWhere(
+            (d) => d.noiDung.startsWith('1.') && d.noiDung.contains('Zákazník'),
+          )
+          .nho,
       isTrue,
     );
     expect(
-      dong.firstWhere((d) => d.noiDung.startsWith('1. The Customer')).nho,
+      dong
+          .firstWhere(
+            (d) =>
+                d.noiDung.startsWith('1.') &&
+                d.noiDung.contains('The') &&
+                d.noiDung.contains('Customer'),
+          )
+          .nho,
       isTrue,
     );
     expect(
       dong.firstWhere((d) => d.noiDung.startsWith('vystavil')).nho,
       isFalse,
     );
-    final chu = dong.map((d) => d.noiDung).join('\n');
+    // Điều khoản căn đều 2 mép: dòng đầu đoạn dài đủ 64 ký tự.
+    expect(
+      dong
+          .firstWhere(
+            (d) => d.noiDung.startsWith('1.') && d.noiDung.contains('Zákazník'),
+          )
+          .noiDung
+          .length,
+      rongPhieuEscPosNho,
+    );
+    expect(canDeuHaiBen('a bb ccc', 12).length, 12);
+    expect(canDeuHaiBen('mot', 20), 'mot');
+    // Gộp khoảng trắng căn đều để kiểm tra nội dung chữ.
+    final chu = dong
+        .map((d) => d.noiDung)
+        .join('\n')
+        .replaceAll(RegExp(r' +'), ' ');
     expect(chu, contains('Nákupní odpočet / Receipt - buy'));
     expect(chu, contains('číslo / No.: 32'));
     // Tiêu đề + số hoá đơn cỡ thường, không cao gấp đôi (anh báo
