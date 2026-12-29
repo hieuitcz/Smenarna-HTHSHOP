@@ -353,27 +353,20 @@ class _ManCaiDatState extends State<ManCaiDat> {
                   style: TextStyle(fontSize: 14, color: iosSecondary),
                 ),
                 const SizedBox(height: 6),
-                Wrap(
-                  spacing: 8,
-                  children: [
-                    for (final muc in const [
-                      ('auto', 'Tự động (màn phụ)'),
-                      ('1', 'Màn 1'),
-                      ('2', 'Màn 2'),
-                      ('3', 'Màn 3'),
-                    ])
-                      ChoiceChip(
-                        label: Text(muc.$2),
-                        selected: _manChieu == muc.$1,
-                        onSelected: (_) => setState(() => _manChieu = muc.$1),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 8),
+                // Chỉ hiện nút màn THẬT có trên máy này; lựa chọn cũ
+                // trỏ màn không tồn tại (vd chọn Màn 3 mà máy chỉ
+                // 2 màn — Xiaomi 29.12.2026) tự về Tự động.
                 FutureBuilder<List<ThongTinManHinh>>(
                   future: docDanhSachManHinh(),
                   builder: (context, snap) {
                     final cacMan = snap.data ?? const <ThongTinManHinh>[];
+                    final soChon = int.tryParse(_manChieu);
+                    final chonHienTai =
+                        (soChon != null &&
+                            cacMan.isNotEmpty &&
+                            soChon > cacMan.length)
+                        ? 'auto'
+                        : _manChieu;
                     final dong = cacMan.isEmpty
                         ? 'Chẩn đoán: chưa đọc được màn hình.'
                         : [
@@ -382,9 +375,36 @@ class _ManCaiDatState extends State<ManCaiDat> {
                                   'tại (${cacMan[i].x},${cacMan[i].y})'
                                   '${cacMan[i].laManChinh ? ' — màn chính' : ''}',
                           ].join('\n');
-                    return Text(
-                      'Chẩn đoán màn hình:\n$dong',
-                      style: TextStyle(fontSize: 13, color: iosSecondary),
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Wrap(
+                          spacing: 8,
+                          children: [
+                            ChoiceChip(
+                              label: const Text('Tự động (màn phụ)'),
+                              selected: chonHienTai == 'auto',
+                              onSelected: (_) =>
+                                  setState(() => _manChieu = 'auto'),
+                            ),
+                            for (var i = 0; i < cacMan.length; i++)
+                              ChoiceChip(
+                                label: Text('Màn ${i + 1}'),
+                                selected: chonHienTai == '${i + 1}',
+                                onSelected: (_) =>
+                                    setState(() => _manChieu = '${i + 1}'),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'Chẩn đoán màn hình:\n$dong',
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: iosSecondary,
+                          ),
+                        ),
+                      ],
                     );
                   },
                 ),
