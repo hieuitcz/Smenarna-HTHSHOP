@@ -107,10 +107,20 @@ class DieuKhienChieu {
   Future<String?> _mo() async {
     if (_tienTrinh != null) return null;
     try {
-      final tienTrinh = await Process.start(Platform.resolvedExecutable, [
-        thamSoBangGia,
-        '--du-lieu=$_duongDan',
-      ]);
+      final tienTrinh = await Process.start(
+        Platform.resolvedExecutable,
+        [thamSoBangGia, '--du-lieu=$_duongDan'],
+        // Ép ANGLE vẽ bằng D3D11 WARP (phần mềm) cho riêng tiến
+        // trình bảng giá: máy POS GoPOS + tivi Xiaomi bảng hiện
+        // vài giây rồi đen xì dù cửa sổ đúng khung, tiến trình
+        // không crash (1.0.18–1.0.20) — bề mặt GPU/ANGLE trên
+        // màn phụ mất hình. Flutter 3.35 bản release không nhận
+        // --enable-software-rendering từ ngoài (env switch bị
+        // chặn ở release, DartProject chưa có API switch), nên
+        // dùng biến môi trường của chính ANGLE. App chính giữ
+        // nguyên GPU như cũ.
+        environment: const {'ANGLE_DEFAULT_PLATFORM': 'd3d11-warp'},
+      );
       _tienTrinh = tienTrinh;
       final lucMo = DateTime.now();
       ghiLogBangGia(
@@ -270,10 +280,18 @@ Future<Rect?> datCuaSoBangGia(String manChieu) async {
 class ManBangGia extends StatefulWidget {
   final String duongDanDuLieu;
   final String manChieu;
+
+  /// Khung tivi main() đã đặt cửa sổ tới TRƯỚC khung hình đầu
+  /// (như Slide Bảng Giá 1.0.21 chiếu đúng). Có giá trị này thì
+  /// không đặt lại nữa — vẽ ở màn chính rồi dời sang tivi sau
+  /// 600ms là điểm khác Slide, nghi làm bề mặt vẽ mất hình
+  /// trên Xiaomi (hiện vài giây rồi đen, 1.0.18–1.0.20).
+  final Rect? khungDichDaDat;
   const ManBangGia({
     super.key,
     required this.duongDanDuLieu,
     this.manChieu = 'auto',
+    this.khungDichDaDat,
   });
 
   @override
@@ -304,20 +322,34 @@ class _ManBangGiaState extends State<ManBangGia> {
     Timer.periodic(const Duration(seconds: 2), (_) {
       if (mounted) setState(() => _nhipVe = !_nhipVe);
     });
-    // Đặt cửa sổ MỘT lần duy nhất tại đây (main không gọi nữa —
-    // trước đây đặt 2 lần: main + watchdog tick đầu, gây chớp).
-    // Chờ vẽ xong khung đầu + HDMI ổn định rồi mới dời sang tivi.
-    Future.delayed(const Duration(milliseconds: 600), () async {
-      _khungDich = await datCuaSoBangGia(widget.manChieu);
+    if (widget.khungDichDaDat != null) {
+      // main() đã đặt cửa sổ sang tivi trước khung hình đầu.
+      _khungDich = widget.khungDichDaDat;
       _daDatCuaSo = true;
-      final thucTe = await docKhungCuaSo();
-      ghiLogBangGia(
-        widget.duongDanDuLieu,
-        'Dat cua so: dich=${moTaKhung(_khungDich)} '
-        'thucTe=${moTaKhung(thucTe)} '
-        'manChieu=${widget.manChieu}',
-      );
-    });
+      Future.delayed(const Duration(milliseconds: 600), () async {
+        final thucTe = await docKhungCuaSo();
+        ghiLogBangGia(
+          widget.duongDanDuLieu,
+          'Dat cua so (truoc khung hinh dau, ve phan mem WARP): '
+          'dich=${moTaKhung(_khungDich)} '
+          'thucTe=${moTaKhung(thucTe)} '
+          'manChieu=${widget.manChieu}',
+        );
+      });
+    } else {
+      // Dự phòng: main() không đặt được thì đặt tại đây 1 lần.
+      Future.delayed(const Duration(milliseconds: 600), () async {
+        _khungDich = await datCuaSoBangGia(widget.manChieu);
+        _daDatCuaSo = true;
+        final thucTe = await docKhungCuaSo();
+        ghiLogBangGia(
+          widget.duongDanDuLieu,
+          'Dat cua so: dich=${moTaKhung(_khungDich)} '
+          'thucTe=${moTaKhung(thucTe)} '
+          'manChieu=${widget.manChieu}',
+        );
+      });
+    }
     // Watchdog nhẹ 5 giây/lần: CHỈ dời lại khi lệch khung 2 lần
     // liên tiếp và tối đa 3 lần sửa, sau đó đứng yên + ghi log.
     // Bản 1.0.16 dời/vẽ lại mỗi 2 giây: khung không bao giờ khớp

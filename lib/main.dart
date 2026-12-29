@@ -76,12 +76,24 @@ void main(List<String> thamSo) async {
       ghiLog(chiTiet.exception, chiTiet.stack);
       FlutterError.presentError(chiTiet);
     };
+    // Đặt cửa sổ sang tivi TRƯỚC khung hình đầu, đúng trình tự
+    // Slide Bảng Giá 1.0.21 (enterPresentMode trước runApp).
+    // Trước đây runApp vẽ ở màn chính rồi 600ms sau mới dời:
+    // trên Xiaomi bảng hiện vài giây rồi đen xì (1.0.18–1.0.20).
+    Rect? khungDich;
+    try {
+      khungDich = await datCuaSoBangGia(manChieu);
+    } catch (_) {}
     runZonedGuarded(
-      () => runApp(ManBangGia(duongDanDuLieu: duongDan, manChieu: manChieu)),
+      () => runApp(
+        ManBangGia(
+          duongDanDuLieu: duongDan,
+          manChieu: manChieu,
+          khungDichDaDat: khungDich,
+        ),
+      ),
       ghiLog,
     );
-    // Cửa sổ bảng giá tự đặt sang tivi 1 lần trong ManBangGia
-    // (đặt thêm ở đây gây dời 2 lần, chớp đen trên Xiaomi).
     return;
   }
   final kho = KhoDuLieu();
