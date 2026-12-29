@@ -61,13 +61,6 @@ void main() {
     expect(bang.companyId, '05105846');
   });
 
-  test('Bảng giá không loại tiền vẫn hiện 4 loại mặc định, không đen', () {
-    final duLieu = DuLieu.macDinh();
-    duLieu.loaiTien = [];
-    final bang = AppSettings.tuDuLieu(duLieu);
-    expect(bang.currencies.map((c) => c.code), ['EUR', 'USD', 'GBP', 'CHF']);
-  });
-
   test('Cài đặt bảng giá + phiếu lưu/đọc JSON không mất', () {
     final duLieu = DuLieu.macDinh();
     duLieu.thongTinPhieu.congTy = 'CONG TY ABC';

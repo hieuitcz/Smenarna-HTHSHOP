@@ -324,20 +324,10 @@ final int Function(int hWnd, int nCmdShow) _showWindow = _user32
       'ShowWindow',
     );
 
-final int Function(
-  int hWnd,
-  int hWndInsertAfter,
-  int x,
-  int y,
-  int cx,
-  int cy,
-  int uFlags,
-)
-_setWindowPos = _user32
-    .lookupFunction<
-      Int32 Function(IntPtr, IntPtr, Int32, Int32, Int32, Int32, Uint32),
-      int Function(int, int, int, int, int, int, int)
-    >('SetWindowPos');
+final int Function(int hWnd) _setForegroundWindow = _user32
+    .lookupFunction<Int32 Function(IntPtr), int Function(int)>(
+      'SetForegroundWindow',
+    );
 
 String _docUtf16Array(Array<Uint16> array, int maxLength) {
   final codes = <int>[];
@@ -485,11 +475,6 @@ Future<bool> doiCuaSoToiKhung(Rect dich) async {
     final hwnd = await timCuaSoCuaTienTrinhNay();
     if (hwnd == 0) return false;
     for (var lan = 0; lan < 2; lan++) {
-      // Dời MỘT lần thẳng tới khung đích, không nhích cỡ 1px:
-      // resize ép Flutter tạo lại bề mặt vẽ + tivi HDMI bắt tay
-      // lại tín hiệu, gây chớp đen (Xiaomi 29.12.2026 hiện vài
-      // giây tắt rồi hiện lặp). Không SetForeground/Invalidate
-      // xoá nền định kỳ vì cùng gây nhấp nháy.
       _moveWindow(
         hwnd,
         dich.left.toInt(),
@@ -499,14 +484,7 @@ Future<bool> doiCuaSoToiKhung(Rect dich) async {
         1,
       );
       _showWindow(hwnd, _swShow);
-      // KHÔNG topmost: cửa sổ không khung phủ khít tuyệt đối màn
-      // hình + topmost kích hoạt chế độ fullscreen độc lập của
-      // Windows/driver máy POS GoPOS, hình hiện vài giây rồi đen
-      // lặp (Xiaomi 29.12.2026, log đúng khung, tiến trình không
-      // crash). Slide Bảng Giá chiếu đúng cũng không topmost.
-      // HWND_TOP (0), SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE: đưa
-      // lên trước 1 lần, không giành focus màn chính.
-      _setWindowPos(hwnd, 0, 0, 0, 0, 0, 0x0002 | 0x0001 | 0x0010);
+      _setForegroundWindow(hwnd);
       await Future.delayed(const Duration(milliseconds: 300));
       final hienTai = await docKhungCuaSo();
       if (hienTai != null && khungKhop(hienTai, dich)) return true;

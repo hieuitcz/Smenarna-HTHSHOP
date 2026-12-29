@@ -1,7 +1,6 @@
 // Điểm vào app Đổi tiền by Hiếu Lê.
 // Mở app: đọc dữ liệu local trước, cửa sổ tự vừa màn hình ngay từ đầu
 // (giống app chấm công), không mở to rồi mới co lại.
-import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -9,7 +8,6 @@ import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import 'bang_gia_gdi.dart';
 import 'cap_nhat.dart';
 import 'chieu_bang_gia.dart';
 import 'co_cua_so.dart';
@@ -43,77 +41,11 @@ void main(List<String> thamSo) async {
       manChieu = duLieu.bangGia.manChieu;
       if (duongDan.isEmpty) duongDan = (await kho.tepDuLieu).path;
     } catch (_) {}
-    // Chỉ 1 cửa sổ bảng giá duy nhất: tiến trình bảng giá thứ hai
-    // (app chính chạy trùng mở thêm) tự thoát ngay, không tranh
-    // màn tivi gây hiện-chớp-tắt.
-    if (duongDan.isNotEmpty) {
-      final khoaBangGia = giuKhoaMotTienTrinh(
-        '${File(duongDan).parent.path}/bang-gia.lock',
-      );
-      if (khoaBangGia == null) {
-        ghiLogBangGia(
-          duongDan,
-          'Tien trinh bang gia thu hai tu thoat (pid=$pid), '
-          'da co cua so bang gia dang chieu',
-        );
-        exit(0);
-      }
-    }
-    // Ghi log lỗi tiến trình phụ cạnh file dữ liệu: hiện 1-2 giây
-    // rồi đen (Xiaomi 29.12.2026) mà crash thì còn dấu vết.
-    void ghiLog(Object loi, StackTrace? vet) {
-      try {
-        final thuMuc = duongDan.isEmpty
-            ? Directory.systemTemp.path
-            : File(duongDan).parent.path;
-        File('$thuMuc/bang-gia.log').writeAsStringSync(
-          '${DateTime.now()} $loi\n$vet\n',
-          mode: FileMode.append,
-        );
-      } catch (_) {}
-    }
-
-    FlutterError.onError = (chiTiet) {
-      ghiLog(chiTiet.exception, chiTiet.stack);
-      FlutterError.presentError(chiTiet);
-    };
-    // Vẽ bảng bằng Win32/GDI gốc, không dùng bề mặt Flutter:
-    // máy GoPOS + Xiaomi đen xì ở mọi bản Flutter 1.0.16–1.0.21
-    // dù cửa sổ đúng khung, tiến trình không crash. GDI lỗi thì
-    // mới dự phòng đường Flutter cũ ở dưới.
-    if (Platform.isWindows && duongDan.isNotEmpty) {
-      final daChayGdi = await chayBangGiaGdi(duongDan, manChieu);
-      if (daChayGdi) exit(0);
-    }
-    Rect? khungDich;
-    try {
-      khungDich = await datCuaSoBangGia(manChieu);
-    } catch (_) {}
-    runZonedGuarded(
-      () => runApp(
-        ManBangGia(
-          duongDanDuLieu: duongDan,
-          manChieu: manChieu,
-          khungDichDaDat: khungDich,
-        ),
-      ),
-      ghiLog,
-    );
+    runApp(ManBangGia(duongDanDuLieu: duongDan));
+    await datCuaSoBangGia(manChieu);
     return;
   }
   final kho = KhoDuLieu();
-  // Chỉ 1 app chính duy nhất: khởi động cùng Windows + mở tay
-  // chạy 2 app thì app thứ hai tự thoát (2 app cùng tự chiếu
-  // bảng giá tranh nhau 1 tivi — log Xiaomi 29.12.2026 mở lại
-  // sau 21 giây, bộ đếm vẫn lan 0, không dòng thoát ở giữa).
-  try {
-    final tep = await kho.tepDuLieu;
-    final khoaApp = giuKhoaMotTienTrinh('${tep.parent.path}/app.lock');
-    if (khoaApp == null) {
-      ghiLogBangGia(tep.path, 'App chinh thu hai tu thoat (pid=$pid)');
-      exit(0);
-    }
-  } catch (_) {}
   final dieuKhien = DieuKhien(kho: kho);
   await dieuKhien.tai();
   // Đọc cỡ màn hình trước để cửa sổ mở lên đã vừa màn hình
@@ -124,7 +56,7 @@ void main(List<String> thamSo) async {
   // Cài đặt bật "tự chiếu khi mở app" thì mở luôn bảng giá tivi.
   if (dieuKhien.duLieu.bangGia.tuDongChieu) {
     final tep = await kho.tepDuLieu;
-    await dieuKhien.chieu.bat(tep.path, lyDo: 'tu-dong-khi-mo-app');
+    await dieuKhien.chieu.bat(tep.path);
   }
 }
 

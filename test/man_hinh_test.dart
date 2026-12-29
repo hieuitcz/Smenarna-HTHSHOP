@@ -4,11 +4,6 @@
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'dart:io';
-
-import 'package:doi_tien_bang_gia/bang_gia_gdi.dart';
-import 'package:doi_tien_bang_gia/bang_gia_logic.dart';
-import 'package:doi_tien_bang_gia/chieu_bang_gia.dart';
 import 'package:doi_tien_bang_gia/man_hinh_win32.dart';
 
 ThongTinManHinh _man(int x, int rong, int cao, {bool chinh = false}) =>
@@ -69,58 +64,10 @@ void main() {
     expect(khungKhop(const Rect.fromLTWH(0, 0, 1024, 768), dich), isFalse);
   });
 
-  test('moTaKhung in số thật cho log', () {
-    expect(
-      moTaKhung(const Rect.fromLTWH(-1366, 0, 1366, 768)),
-      '(-1366,0 1366x768)',
-    );
-    expect(moTaKhung(null), 'null');
-  });
-
-  test('khoa mot tien trinh: lan hai bi chan', () async {
-    final thuMuc = await Directory.systemTemp.createTemp('khoa-test');
-    final duongDan = '${thuMuc.path}/app.lock';
-    final khoa1 = giuKhoaMotTienTrinh(duongDan);
-    expect(khoa1, isNotNull);
-    // Cùng tiến trình mở lại: file lock theo tiến trình nên trên
-    // Linux có thể vẫn giữ được; chỉ kiểm tra không crash và
-    // nhả khóa xong giữ lại được.
-    await khoa1!.close();
-    final khoa2 = giuKhoaMotTienTrinh(duongDan);
-    expect(khoa2, isNotNull);
-    await khoa2!.close();
-    await thuMuc.delete(recursive: true);
-  });
-
   test('layout struct Win32 khớp Windows thật', () {
     final co = kichThuocStructWin32();
     expect(co['DISPLAY_DEVICE'], 840);
     expect(co['DEVMODE'], 220);
     expect(co['RECT'], 16);
-  });
-  test('khung vẽ GDI 16:9 căn giữa trong cửa sổ tivi', () {
-    // Xiaomi 1366x767: vừa ngang, thừa dọc ít.
-    final khung = khungVe16x9(1366, 767);
-    expect(khung.width, closeTo(1363.5, 0.1));
-    expect(khung.height, closeTo(767, 0.1));
-    expect(khung.left, closeTo(1.25, 0.1));
-    // Màn 4:3: thừa dọc, căn giữa.
-    final khung43 = khungVe16x9(1024, 768);
-    expect(khung43.width, 1024);
-    expect(khung43.height, 576);
-    expect(khung43.top, 96);
-    expect(khungVe16x9(0, 0), Rect.zero);
-  });
-  test('bảng thở sáng-tối toàn khung chu kỳ 8 giây, mờ tối đa 8/255', () {
-    expect(doMoBangGia(Duration.zero), 0);
-    expect(doMoBangGia(const Duration(seconds: 4)), 8);
-    expect(doMoBangGia(const Duration(seconds: 8)), 0);
-    // Khung hình đổi thật liên tục trong chu kỳ, không đứng yên.
-    final cacMuc = {
-      for (var i = 0; i <= 40; i++)
-        doMoBangGia(Duration(milliseconds: i * 200)),
-    };
-    expect(cacMuc.length, greaterThan(5));
-    expect(cacMuc.every((m) => m >= 0 && m <= 8), isTrue);
   });
 }

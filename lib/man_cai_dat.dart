@@ -1,14 +1,11 @@
 // Màn Cài đặt: tên cửa hàng, tên nhân viên, PIN chủ, máy in mặc
 // định, sao lưu / khôi phục dữ liệu, thông tin app.
 // Không có chữ "admin" ở bất cứ chỗ nào.
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:printing/printing.dart';
 
 import 'chieu_bang_gia.dart';
 import 'dieu_khien.dart';
-import 'man_hinh_win32.dart';
 import 'mo_hinh.dart';
 import 'ho_tro_ui.dart';
 import 'ios_theme.dart';
@@ -353,86 +350,21 @@ class _ManCaiDatState extends State<ManCaiDat> {
                   style: TextStyle(fontSize: 14, color: iosSecondary),
                 ),
                 const SizedBox(height: 6),
-                // Chỉ hiện nút màn THẬT có trên máy này; lựa chọn cũ
-                // trỏ màn không tồn tại (vd chọn Màn 3 mà máy chỉ
-                // 2 màn — Xiaomi 29.12.2026) tự về Tự động.
-                FutureBuilder<List<ThongTinManHinh>>(
-                  future: docDanhSachManHinh(),
-                  builder: (context, snap) {
-                    final cacMan = snap.data ?? const <ThongTinManHinh>[];
-                    final soChon = int.tryParse(_manChieu);
-                    final chonHienTai =
-                        (soChon != null &&
-                            cacMan.isNotEmpty &&
-                            soChon > cacMan.length)
-                        ? 'auto'
-                        : _manChieu;
-                    // Chuẩn hoá luôn trạng thái: trước đây UI hiện
-                    // Tự động nhưng _manChieu vẫn '3', bấm Lưu lại
-                    // ghi '3' vào dữ liệu (log manChieu=3).
-                    if (chonHienTai != _manChieu) {
-                      WidgetsBinding.instance.addPostFrameCallback((_) {
-                        if (mounted) setState(() => _manChieu = chonHienTai);
-                      });
-                    }
-                    final dong = cacMan.isEmpty
-                        ? 'Chẩn đoán: chưa đọc được màn hình.'
-                        : [
-                            for (var i = 0; i < cacMan.length; i++)
-                              'Màn ${i + 1}: ${cacMan[i].rong}x${cacMan[i].cao} '
-                                  'tại (${cacMan[i].x},${cacMan[i].y})'
-                                  '${cacMan[i].laManChinh ? ' — màn chính' : ''}',
-                          ].join('\n');
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Wrap(
-                          spacing: 8,
-                          children: [
-                            ChoiceChip(
-                              label: const Text('Tự động (màn phụ)'),
-                              selected: chonHienTai == 'auto',
-                              onSelected: (_) =>
-                                  setState(() => _manChieu = 'auto'),
-                            ),
-                            for (var i = 0; i < cacMan.length; i++)
-                              ChoiceChip(
-                                label: Text('Màn ${i + 1}'),
-                                selected: chonHienTai == '${i + 1}',
-                                onSelected: (_) =>
-                                    setState(() => _manChieu = '${i + 1}'),
-                              ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          'Chẩn đoán màn hình:\n$dong',
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: iosSecondary,
-                          ),
-                        ),
-                      ],
-                    );
-                  },
-                ),
-                const SizedBox(height: 6),
-                FutureBuilder<String>(
-                  future: _dk.kho.tepDuLieu.then((f) async {
-                    final log = File('${f.parent.path}/bang-gia.log');
-                    if (!await log.exists()) {
-                      return 'Log bảng giá: chưa có (bang-gia.log).';
-                    }
-                    final cacDong = await log.readAsLines();
-                    final cuoi = cacDong.length > 6
-                        ? cacDong.sublist(cacDong.length - 6)
-                        : cacDong;
-                    return 'Log bảng giá (bang-gia.log):\n${cuoi.join('\n')}';
-                  }),
-                  builder: (context, snap) => Text(
-                    snap.data ?? 'Log bảng giá: đang đọc…',
-                    style: TextStyle(fontSize: 12, color: iosSecondary),
-                  ),
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    for (final muc in const [
+                      ('auto', 'Tự động (màn phụ)'),
+                      ('1', 'Màn 1'),
+                      ('2', 'Màn 2'),
+                      ('3', 'Màn 3'),
+                    ])
+                      ChoiceChip(
+                        label: Text(muc.$2),
+                        selected: _manChieu == muc.$1,
+                        onSelected: (_) => setState(() => _manChieu = muc.$1),
+                      ),
+                  ],
                 ),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,

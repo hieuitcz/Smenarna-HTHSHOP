@@ -2,21 +2,7 @@
 // duyệt trên máy thật), rút gọn: tỉ giá lấy trực tiếp từ dữ liệu
 // Đổi tiền (mọi loại tiền đang dùng), chữ trên bảng lấy từ
 // CaiDatBangGia trong Cài đặt.
-import 'dart:math' as math;
-
 import 'mo_hinh.dart';
-
-/// Độ mờ phủ toàn khung bảng giá theo thời gian: alpha 0..8
-/// (trên 255), chu kỳ 8 giây hình sin — bảng "thở" sáng-tối ~3%
-/// như slide ảnh mờ dần chuyển hình mỗi 10 giây. Bảng tĩnh đứng
-/// yên bị tivi Xiaomi tắt hình sau vài giây (Slide Bảng Giá
-/// clone nguyên xi slide ảnh cũng đen, slide ảnh đổi hình toàn
-/// khung thì ok); khung hình phải đổi thật liên tục mà khách
-/// gần như không nhận ra. Phần thuần, test được.
-int doMoBangGia(Duration daTroi) {
-  final pha = daTroi.inMilliseconds / 8000 * 2 * math.pi;
-  return (8 * (0.5 - 0.5 * math.cos(pha))).round();
-}
 
 /// 1 loại tiền trên bảng: tên, mã, số lượng, giá mua/bán, cờ.
 class CurrencyRate {
@@ -123,50 +109,17 @@ class AppSettings {
       headerRight: bg.chuPhai,
       footerCz: bg.chuCuoiSec,
       footerEn: bg.chuCuoiAnh,
-      // Không có loại tiền nào (dữ liệu lỗi/rỗng) thì hiện 4 loại
-      // mặc định, không bao giờ bảng trống/đen trơn trên tivi.
-      currencies: duLieu.loaiTien.isEmpty
-          ? const [
-              CurrencyRate(
-                name: 'Euro',
-                code: 'EUR',
-                buy: 0,
-                sell: 0,
-                flag: 'eu',
-              ),
-              CurrencyRate(
-                name: 'Americký dolar',
-                code: 'USD',
-                buy: 0,
-                sell: 0,
-                flag: 'us',
-              ),
-              CurrencyRate(
-                name: 'Anglická libra',
-                code: 'GBP',
-                buy: 0,
-                sell: 0,
-                flag: 'uk',
-              ),
-              CurrencyRate(
-                name: 'Švýcarský frank',
-                code: 'CHF',
-                buy: 0,
-                sell: 0,
-                flag: 'ch',
-              ),
-            ]
-          : [
-              for (final tien in duLieu.loaiTien)
-                CurrencyRate(
-                  name: tien.ten.isEmpty ? tien.ma : tien.ten,
-                  code: tien.ma,
-                  amount: tien.soLuong < 1 ? 1 : tien.soLuong,
-                  buy: duLieu.tyGia[tien.ma]?.mua ?? 0,
-                  sell: duLieu.tyGia[tien.ma]?.ban ?? 0,
-                  flag: tien.co,
-                ),
-            ],
+      currencies: [
+        for (final tien in duLieu.loaiTien)
+          CurrencyRate(
+            name: tien.ten.isEmpty ? tien.ma : tien.ten,
+            code: tien.ma,
+            amount: tien.soLuong < 1 ? 1 : tien.soLuong,
+            buy: duLieu.tyGia[tien.ma]?.mua ?? 0,
+            sell: duLieu.tyGia[tien.ma]?.ban ?? 0,
+            flag: tien.co,
+          ),
+      ],
     );
   }
 }
