@@ -158,44 +158,17 @@ void main() {
     for (final d in dong) {
       expect(
         d.noiDung.length,
-        lessThanOrEqualTo(d.nho ? rongPhieuEscPosNho : rongPhieuEscPos),
+        lessThanOrEqualTo(rongPhieuEscPos),
         reason: d.noiDung,
       );
     }
-    // Điều khoản in font B nhỏ, phần chính font thường.
-    expect(
-      dong
-          .firstWhere(
-            (d) => d.noiDung.startsWith('1.') && d.noiDung.contains('Zákazník'),
-          )
-          .nho,
-      isTrue,
+    // Điều khoản căn đều 2 mép: dòng đầu đoạn dài đủ 48 ký tự,
+    // không đậm.
+    final dongDieuKhoan = dong.firstWhere(
+      (d) => d.noiDung.startsWith('1.') && d.noiDung.contains('Zákazník'),
     );
-    expect(
-      dong
-          .firstWhere(
-            (d) =>
-                d.noiDung.startsWith('1.') &&
-                d.noiDung.contains('The') &&
-                d.noiDung.contains('Customer'),
-          )
-          .nho,
-      isTrue,
-    );
-    expect(
-      dong.firstWhere((d) => d.noiDung.startsWith('vystavil')).nho,
-      isFalse,
-    );
-    // Điều khoản căn đều 2 mép: dòng đầu đoạn dài đủ 64 ký tự.
-    expect(
-      dong
-          .firstWhere(
-            (d) => d.noiDung.startsWith('1.') && d.noiDung.contains('Zákazník'),
-          )
-          .noiDung
-          .length,
-      rongPhieuEscPosNho,
-    );
+    expect(dongDieuKhoan.noiDung.length, rongPhieuEscPos);
+    expect(dongDieuKhoan.dam, isFalse);
     expect(canDeuHaiBen('a bb ccc', 12).length, 12);
     expect(canDeuHaiBen('mot', 20), 'mot');
     // Gộp khoảng trắng căn đều để kiểm tra nội dung chữ.
