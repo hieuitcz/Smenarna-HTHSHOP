@@ -6,6 +6,7 @@ import 'package:printing/printing.dart';
 
 import 'chieu_bang_gia.dart';
 import 'dieu_khien.dart';
+import 'man_hinh_win32.dart';
 import 'mo_hinh.dart';
 import 'ho_tro_ui.dart';
 import 'ios_theme.dart';
@@ -365,6 +366,25 @@ class _ManCaiDatState extends State<ManCaiDat> {
                         onSelected: (_) => setState(() => _manChieu = muc.$1),
                       ),
                   ],
+                ),
+                const SizedBox(height: 8),
+                FutureBuilder<List<ThongTinManHinh>>(
+                  future: docDanhSachManHinh(),
+                  builder: (context, snap) {
+                    final cacMan = snap.data ?? const <ThongTinManHinh>[];
+                    final dong = cacMan.isEmpty
+                        ? 'Chẩn đoán: chưa đọc được màn hình.'
+                        : [
+                            for (var i = 0; i < cacMan.length; i++)
+                              'Màn ${i + 1}: ${cacMan[i].rong}x${cacMan[i].cao} '
+                                  'tại (${cacMan[i].x},${cacMan[i].y})'
+                                  '${cacMan[i].laManChinh ? ' — màn chính' : ''}',
+                          ].join('\n');
+                    return Text(
+                      'Chẩn đoán màn hình:\n$dong',
+                      style: TextStyle(fontSize: 13, color: iosSecondary),
+                    );
+                  },
                 ),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,

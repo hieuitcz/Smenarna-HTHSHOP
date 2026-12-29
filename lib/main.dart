@@ -1,6 +1,7 @@
 // Điểm vào app Đổi tiền by Hiếu Lê.
 // Mở app: đọc dữ liệu local trước, cửa sổ tự vừa màn hình ngay từ đầu
 // (giống app chấm công), không mở to rồi mới co lại.
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -41,7 +42,31 @@ void main(List<String> thamSo) async {
       manChieu = duLieu.bangGia.manChieu;
       if (duongDan.isEmpty) duongDan = (await kho.tepDuLieu).path;
     } catch (_) {}
-    runApp(ManBangGia(duongDanDuLieu: duongDan));
+    // Ghi log lỗi tiến trình phụ cạnh file dữ liệu: hiện 1-2 giây
+    // rồi đen (Xiaomi 29.12.2026) mà crash thì còn dấu vết.
+    void ghiLog(Object loi, StackTrace? vet) {
+      try {
+        final thuMuc = duongDan.isEmpty
+            ? Directory.systemTemp.path
+            : File(duongDan).parent.path;
+        File('$thuMuc/bang-gia.log').writeAsStringSync(
+          '${DateTime.now()} $loi\n$vet\n',
+          mode: FileMode.append,
+        );
+      } catch (_) {}
+    }
+
+    FlutterError.onError = (chiTiet) {
+      ghiLog(chiTiet.exception, chiTiet.stack);
+      FlutterError.presentError(chiTiet);
+    };
+    runZonedGuarded(
+      () => runApp(ManBangGia(duongDanDuLieu: duongDan, manChieu: manChieu)),
+      ghiLog,
+    );
+    // Chờ vẽ xong khung đầu + tivi ổn định tín hiệu HDMI rồi mới
+    // dời sang màn đích, tránh dời lúc engine chưa vẽ xong.
+    await Future.delayed(const Duration(milliseconds: 600));
     await datCuaSoBangGia(manChieu);
     return;
   }

@@ -109,7 +109,16 @@ class AppSettings {
       headerRight: bg.chuPhai,
       footerCz: bg.chuCuoiSec,
       footerEn: bg.chuCuoiAnh,
-      currencies: [
+      // Không có loại tiền nào (dữ liệu lỗi/rỗng) thì hiện 4 loại
+      // mặc định, không bao giờ bảng trống/đen trơn trên tivi.
+      currencies: duLieu.loaiTien.isEmpty
+          ? const [
+              CurrencyRate(name: 'Euro', code: 'EUR', buy: 0, sell: 0, flag: 'eu'),
+              CurrencyRate(name: 'Americký dolar', code: 'USD', buy: 0, sell: 0, flag: 'us'),
+              CurrencyRate(name: 'Anglická libra', code: 'GBP', buy: 0, sell: 0, flag: 'uk'),
+              CurrencyRate(name: 'Švýcarský frank', code: 'CHF', buy: 0, sell: 0, flag: 'ch'),
+            ]
+          : [
         for (final tien in duLieu.loaiTien)
           CurrencyRate(
             name: tien.ten.isEmpty ? tien.ma : tien.ten,

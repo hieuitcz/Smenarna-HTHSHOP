@@ -21,33 +21,55 @@ const String thamSoBangGia = '--bang-gia';
 /// Điều khiển tiến trình chiếu bảng giá từ màn chính.
 class DieuKhienChieu {
   Process? _tienTrinh;
+  bool _muonChieu = false;
+  int _soLanMoLai = 0;
+  String _duongDan = '';
 
-  bool get dangChieu => _tienTrinh != null;
+  bool get dangChieu => _muonChieu;
 
   /// Mở cửa sổ bảng giá (đang mở rồi thì thôi). Trả lỗi hoặc null.
   Future<String?> bat(String duongDanDuLieu) async {
+    _muonChieu = true;
+    _duongDan = duongDanDuLieu;
+    _soLanMoLai = 0;
+    return _mo();
+  }
+
+  Future<String?> _mo() async {
     if (_tienTrinh != null) return null;
     try {
       final tienTrinh = await Process.start(Platform.resolvedExecutable, [
         thamSoBangGia,
-        '--du-lieu=$duongDanDuLieu',
+        '--du-lieu=$_duongDan',
       ]);
       _tienTrinh = tienTrinh;
-      // Tiến trình tự thoát (Esc trên tivi) thì quên handle để
-      // bấm Chiếu lại mở được cửa sổ mới.
       unawaited(
-        tienTrinh.exitCode.then((_) {
-          if (identical(_tienTrinh, tienTrinh)) _tienTrinh = null;
+        tienTrinh.exitCode.then((_) async {
+          if (!identical(_tienTrinh, tienTrinh)) return;
+          _tienTrinh = null;
+          // Tiến trình phụ tự chết/crash khi vẫn đang muốn chiếu:
+          // tự mở lại (tối đa 5 lần) thay vì tivi đen/desktop.
+          // Esc trên tivi cũng thoát — mở lại là đúng ý chiếu tiếp;
+          // muốn tắt hẳn thì bấm Tắt bảng giá ở màn chính.
+          if (_muonChieu && _soLanMoLai < 5) {
+            _soLanMoLai++;
+            await Future.delayed(const Duration(seconds: 1));
+            if (_muonChieu) await _mo();
+          } else {
+            _muonChieu = false;
+          }
         }),
       );
       return null;
     } catch (e) {
+      _muonChieu = false;
       return 'Không mở được cửa sổ bảng giá: $e';
     }
   }
 
   /// Tắt cửa sổ bảng giá.
   void tat() {
+    _muonChieu = false;
     _tienTrinh?.kill();
     _tienTrinh = null;
   }
@@ -103,11 +125,15 @@ Future<bool> datKhoiDongCungWindows(bool bat) async {
 /// tới đúng rect vật lý của màn đích. KHÔNG dùng screen_retriever
 /// (tọa độ sai trên máy cửa hàng) và KHÔNG setFullScreen (ghim cửa
 /// sổ vào màn máy tính nó đang đứng — lỗi bản 1.0.2).
-Future<void> datCuaSoBangGia(String manChieu) async {
+Future<Rect?> datCuaSoBangGia(String manChieu) async {
+  Rect? khungDich;
   await windowManager.ensureInitialized();
   try {
     await windowManager.waitUntilReadyToShow(
-      const WindowOptions(title: 'Bảng Giá', backgroundColor: Colors.black),
+      const WindowOptions(
+        title: 'Bảng Giá',
+        backgroundColor: Color(0xFFEEF0F8),
+      ),
     );
     await windowManager.setTitle('Bảng Giá');
     try {
@@ -119,6 +145,7 @@ Future<void> datCuaSoBangGia(String manChieu) async {
       final cacMan = await docDanhSachManHinh();
       if (cacMan.isNotEmpty) {
         final man = cacMan[chonManChieu(cacMan, manChieu)];
+        khungDich = man.rect;
         daDoi = await doiCuaSoToiKhung(man.rect);
       }
     }
@@ -131,20 +158,24 @@ Future<void> datCuaSoBangGia(String manChieu) async {
     }
     await windowManager.focus();
   } catch (_) {
-    // Lỗi gì cũng hiện cửa sổ lên, không bao giờ chiếu mà không
-    // thấy bảng giá.
     try {
       await windowManager.show();
       await windowManager.focus();
     } catch (_) {}
   }
+  return khungDich;
 }
 
 /// Màn bảng giá toàn màn hình: đọc lại file dữ liệu mỗi giây,
 /// ngày tự theo máy, Esc đóng cửa sổ bảng giá.
 class ManBangGia extends StatefulWidget {
   final String duongDanDuLieu;
-  const ManBangGia({super.key, required this.duongDanDuLieu});
+  final String manChieu;
+  const ManBangGia({
+    super.key,
+    required this.duongDanDuLieu,
+    this.manChieu = 'auto',
+  });
 
   @override
   State<ManBangGia> createState() => _ManBangGiaState();
@@ -154,17 +185,38 @@ class _ManBangGiaState extends State<ManBangGia> {
   DuLieu _duLieu = DuLieu.macDinh();
   String _noiDungCu = '';
   Timer? _henGio;
+  Timer? _henGioGac;
+  Rect? _khungDich;
+  int _demGac = 0;
 
   @override
   void initState() {
     super.initState();
     _docLai();
     _henGio = Timer.periodic(const Duration(seconds: 1), (_) => _docLai());
+    // Watchdog: 2 giây/lần kiểm tra cửa sổ còn đúng khung màn đích
+    // không (lệch thì dời lại) + ép vẽ lại. Phòng máy/màn mà bề mặt
+    // vẽ Flutter đen sau khi nhảy màn (Xiaomi 29.12.2026).
+    _henGioGac = Timer.periodic(const Duration(seconds: 2), (_) async {
+      _demGac++;
+      if (_khungDich == null) {
+        _khungDich = await datCuaSoBangGia(widget.manChieu);
+        return;
+      }
+      final hienTai = await docKhungCuaSo();
+      if (hienTai == null || !khungKhop(hienTai, _khungDich!)) {
+        await doiCuaSoToiKhung(_khungDich!);
+      } else if (_demGac <= 5) {
+        await veLaiCuaSo();
+      }
+      if (mounted) setState(() {});
+    });
   }
 
   @override
   void dispose() {
     _henGio?.cancel();
+    _henGioGac?.cancel();
     super.dispose();
   }
 
@@ -172,8 +224,8 @@ class _ManBangGiaState extends State<ManBangGia> {
     try {
       final noiDung = await File(widget.duongDanDuLieu).readAsString();
       if (noiDung == _noiDungCu) {
-        // Vẫn vẽ lại mỗi phút để ngày tự sang ngày mới.
-        if (mounted && DateTime.now().second == 0) setState(() {});
+        // Vẽ lại mỗi giây: ngày tự đổi + ép bề mặt vẽ không đứng đen.
+        if (mounted) setState(() {});
         return;
       }
       _noiDungCu = noiDung;
@@ -191,7 +243,7 @@ class _ManBangGiaState extends State<ManBangGia> {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       home: Scaffold(
-        backgroundColor: Colors.black,
+        backgroundColor: const Color(0xFFEEF0F8),
         body: Focus(
           autofocus: true,
           onKeyEvent: (node, event) {
