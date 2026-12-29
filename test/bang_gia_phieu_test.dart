@@ -101,4 +101,42 @@ void main() {
     expect(await tepCu.readAsString(), noiDungCu);
     await goc.delete(recursive: true);
   });
+
+  test('Cashier: phiếu trống tên thì lấy tên nhân viên trong Cài đặt', () {
+    final duLieu = DuLieu.macDinh()..nhanVien = 'Monika';
+    GiaoDich phieu(String nhanVien) => GiaoDich(
+      so: 1,
+      ngay: DateTime(2026, 12, 29),
+      loai: 'MUA',
+      dong: const [
+        DongGiaoDich(tien: 'EUR', soTien: 50, tyGia: 22, tyGiaMua: 22),
+      ],
+      nhanVien: nhanVien,
+    );
+    expect(tenCashier(duLieu, phieu('')), 'Monika');
+    expect(tenCashier(duLieu, phieu('Hiếu Lê')), 'Hiếu Lê');
+  });
+
+  test(
+    'Phiếu đủ điều khoản dài: chia trang 297mm, không 1 trang vô hạn',
+    () async {
+      final duLieu = DuLieu.macDinh()..nhanVien = 'Monika';
+      final pdf = await vePhieuPdf(
+        duLieu,
+        GiaoDich(
+          so: 32,
+          ngay: DateTime(2026, 12, 27, 11, 3, 2),
+          loai: 'MUA',
+          dong: const [
+            DongGiaoDich(tien: 'EUR', soTien: 50, tyGia: 22, tyGiaMua: 22),
+          ],
+          nhanVien: '',
+        ),
+      );
+      // Mỗi trang 1 MediaBox; phiếu ~455mm phải ra 2 trang 297mm để
+      // máy in nhiệt in tiếp phần tiếng Anh + cashier, không cắt.
+      final soTrang = 'MediaBox'.allMatches(String.fromCharCodes(pdf)).length;
+      expect(soTrang, greaterThanOrEqualTo(2));
+    },
+  );
 }

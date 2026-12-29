@@ -159,6 +159,14 @@ const List<String> _dieuKhoanAnh = [
   '6. The Customer withdraws from the foreign exchange trade by requesting to withdraw from the trade in person in the branch where the trade was transacted, and the client returns the funds paid to him/her previously or offers to return the funds and the operator does not accept it. In case of doubts about the withdrawn trade, the operator can require a document about the trade.',
 ];
 
+/// Tên in ở dòng "vystavil / cashier:": tên ghi lúc giao dịch,
+/// trống thì lấy tên nhân viên đang nhập trong Cài đặt (in lại
+/// phiếu cũ sau khi mới nhập tên vẫn hiện tên).
+String tenCashier(DuLieu duLieu, GiaoDich giaoDich) =>
+    giaoDich.nhanVien.trim().isNotEmpty
+    ? giaoDich.nhanVien.trim()
+    : duLieu.nhanVien.trim();
+
 /// Vẽ phiếu giao dịch khổ cuộn 80mm đúng mẫu FORTIA:
 /// đầu công ty/chi nhánh, tiêu đề Nákupní/Prodejní odpočet, số
 /// phiếu, ngày giờ, bảng kód/množství/kurz/gross, poplatek,
@@ -212,171 +220,171 @@ Future<Uint8List> vePhieuPdf(DuLieu duLieu, GiaoDich giaoDich) async {
   );
 
   doc.addPage(
-    pw.Page(
+    pw.MultiPage(
       // Giấy 80mm, vùng in thật ~72mm: khổ trang 72mm + lề 3mm
-      // mỗi bên (nội dung 66mm) như cơ chế in hiện tại.
+      // mỗi bên (nội dung 66mm). Phiếu đủ điều khoản Séc + Anh dài
+      // ~455mm: để 1 trang cao vô hạn thì driver máy in nhiệt chỉ
+      // in tới hết khổ giấy đặt trong máy (~297mm) rồi cắt mất
+      // phần tiếng Anh + cashier (anh in thử 29.12.2026). Chia
+      // trang 297mm thì máy in in tiếp trang 2 trên cuộn giấy.
       pageFormat: PdfPageFormat(
         72 * PdfPageFormat.mm,
-        double.infinity,
+        297 * PdfPageFormat.mm,
         marginLeft: 3 * PdfPageFormat.mm,
         marginRight: 3 * PdfPageFormat.mm,
         marginTop: 2 * PdfPageFormat.mm,
         marginBottom: 2 * PdfPageFormat.mm,
       ),
       theme: chuDe,
-      build: (context) => pw.Column(
-        crossAxisAlignment: pw.CrossAxisAlignment.stretch,
-        children: [
-          // Đầu phiếu: công ty + chi nhánh (sửa trong Cài đặt).
-          if (tt.congTy.isNotEmpty) dongTrai(tt.congTy),
-          if (tt.diaChiCongTy.isNotEmpty) dongTrai(tt.diaChiCongTy),
-          if (tt.thanhPhoCongTy.isNotEmpty) dongTrai(tt.thanhPhoCongTy),
-          if (tt.maSoThue.isNotEmpty) dongTrai('IČ/ID: ${tt.maSoThue}'),
-          pw.SizedBox(height: 8),
-          // Dòng chi nhánh tự theo tên công ty trong Cài đặt.
-          if (tt.congTy.isNotEmpty) dongTrai('Směnárna ${tt.congTy}'),
-          if (tt.diaChiChiNhanh.isNotEmpty) dongTrai(tt.diaChiChiNhanh),
-          if (tt.thanhPhoChiNhanh.isNotEmpty) dongTrai(tt.thanhPhoChiNhanh),
-          pw.SizedBox(height: 10),
-          pw.Divider(thickness: 0.5),
-          pw.FittedBox(
-            fit: pw.BoxFit.scaleDown,
-            alignment: pw.Alignment.centerLeft,
-            child: pw.Text(
-              tieuDePhieu(giaoDich.loai),
-              style: const pw.TextStyle(fontSize: 15),
-            ),
+      build: (context) => [
+        // Đầu phiếu: công ty + chi nhánh (sửa trong Cài đặt).
+        if (tt.congTy.isNotEmpty) dongTrai(tt.congTy),
+        if (tt.diaChiCongTy.isNotEmpty) dongTrai(tt.diaChiCongTy),
+        if (tt.thanhPhoCongTy.isNotEmpty) dongTrai(tt.thanhPhoCongTy),
+        if (tt.maSoThue.isNotEmpty) dongTrai('IČ/ID: ${tt.maSoThue}'),
+        pw.SizedBox(height: 8),
+        // Dòng chi nhánh tự theo tên công ty trong Cài đặt.
+        if (tt.congTy.isNotEmpty) dongTrai('Směnárna ${tt.congTy}'),
+        if (tt.diaChiChiNhanh.isNotEmpty) dongTrai(tt.diaChiChiNhanh),
+        if (tt.thanhPhoChiNhanh.isNotEmpty) dongTrai(tt.thanhPhoChiNhanh),
+        pw.SizedBox(height: 10),
+        pw.Divider(thickness: 0.5),
+        pw.FittedBox(
+          fit: pw.BoxFit.scaleDown,
+          alignment: pw.Alignment.centerLeft,
+          child: pw.Text(
+            tieuDePhieu(giaoDich.loai),
+            style: const pw.TextStyle(fontSize: 15),
           ),
-          pw.FittedBox(
-            fit: pw.BoxFit.scaleDown,
-            alignment: pw.Alignment.centerLeft,
-            child: pw.Text(
-              'číslo / No.: ${giaoDich.so}',
-              style: pw.TextStyle(fontSize: 15, fontWeight: pw.FontWeight.bold),
-            ),
+        ),
+        pw.FittedBox(
+          fit: pw.BoxFit.scaleDown,
+          alignment: pw.Alignment.centerLeft,
+          child: pw.Text(
+            'číslo / No.: ${giaoDich.so}',
+            style: pw.TextStyle(fontSize: 15, fontWeight: pw.FontWeight.bold),
           ),
-          pw.Divider(thickness: 0.5),
-          dongTrai('datum / date: ${ngayPhieu(giaoDich.ngay)}', co: 9),
-          dongTrai('čas / time: ${gioPhieu(giaoDich.ngay)}', co: 9),
-          pw.SizedBox(height: 10),
-          // Bảng giao dịch: kód ISO | množství | kurz | gross.
-          pw.Table(
-            columnWidths: const {
-              0: pw.FlexColumnWidth(1.15),
-              1: pw.FlexColumnWidth(1.05),
-              2: pw.FlexColumnWidth(0.85),
-              3: pw.FlexColumnWidth(1.25),
-            },
-            children: [
-              pw.TableRow(
-                children: [
-                  oBang('kód ISO\ncode ISO'),
-                  oBang('množství\namount', canPhai: true),
-                  oBang('kurz\nrate', canPhai: true),
-                  oBang('kurz.hodn.\ngross (CZK)', canPhai: true),
-                ],
-              ),
-              for (final d in giaoDich.dong)
-                pw.TableRow(
-                  children: [
-                    oBang('1 ${d.tien}${d.tienCu ? ' (stará)' : ''}', co: 9),
-                    oBang(dinhDangSoLuongPhieu(d.soTien), canPhai: true, co: 9),
-                    oBang(dinhDangTienPhieu(d.tyGia), canPhai: true, co: 9),
-                    oBang(
-                      dinhDangTienPhieu(d.soTien * d.tyGia),
-                      canPhai: true,
-                      co: 9,
-                    ),
-                  ],
-                ),
-            ],
-          ),
-          // Nhãn poplatek/zaokr. trải dài như mẫu, giá trị thẳng
-          // cột gross (rộng 54pt).
-          for (final dong in [
-            ('poplatek / commission', giaoDich.phi),
-            ('zaokr. na / rounded to 1 CZK', tinhZaokrouhleni(giaoDich)),
-          ])
-            pw.Row(
+        ),
+        pw.Divider(thickness: 0.5),
+        dongTrai('datum / date: ${ngayPhieu(giaoDich.ngay)}', co: 9),
+        dongTrai('čas / time: ${gioPhieu(giaoDich.ngay)}', co: 9),
+        pw.SizedBox(height: 10),
+        // Bảng giao dịch: kód ISO | množství | kurz | gross.
+        pw.Table(
+          columnWidths: const {
+            0: pw.FlexColumnWidth(1.15),
+            1: pw.FlexColumnWidth(1.05),
+            2: pw.FlexColumnWidth(0.85),
+            3: pw.FlexColumnWidth(1.25),
+          },
+          children: [
+            pw.TableRow(
               children: [
-                pw.Expanded(
-                  child: pw.Text(
-                    dong.$1,
-                    textAlign: pw.TextAlign.right,
-                    style: const pw.TextStyle(fontSize: 8.5),
-                  ),
-                ),
-                pw.SizedBox(
-                  width: 54,
-                  child: pw.Text(
-                    dinhDangTienPhieu(dong.$2),
-                    textAlign: pw.TextAlign.right,
-                    style: const pw.TextStyle(fontSize: 8.5),
-                  ),
-                ),
+                oBang('kód ISO\ncode ISO'),
+                oBang('množství\namount', canPhai: true),
+                oBang('kurz\nrate', canPhai: true),
+                oBang('kurz.hodn.\ngross (CZK)', canPhai: true),
               ],
             ),
-          pw.Divider(thickness: 0.5),
+            for (final d in giaoDich.dong)
+              pw.TableRow(
+                children: [
+                  oBang('1 ${d.tien}${d.tienCu ? ' (stará)' : ''}', co: 9),
+                  oBang(dinhDangSoLuongPhieu(d.soTien), canPhai: true, co: 9),
+                  oBang(dinhDangTienPhieu(d.tyGia), canPhai: true, co: 9),
+                  oBang(
+                    dinhDangTienPhieu(d.soTien * d.tyGia),
+                    canPhai: true,
+                    co: 9,
+                  ),
+                ],
+              ),
+          ],
+        ),
+        // Nhãn poplatek/zaokr. trải dài như mẫu, giá trị thẳng
+        // cột gross (rộng 54pt).
+        for (final dong in [
+          ('poplatek / commission', giaoDich.phi),
+          ('zaokr. na / rounded to 1 CZK', tinhZaokrouhleni(giaoDich)),
+        ])
           pw.Row(
             children: [
               pw.Expanded(
-                child: dongTrai('čistá částka / net amount CZK', co: 9),
+                child: pw.Text(
+                  dong.$1,
+                  textAlign: pw.TextAlign.right,
+                  style: const pw.TextStyle(fontSize: 8.5),
+                ),
               ),
-              dongTrai(
-                dinhDangTienPhieu(giaoDich.tongKc.toDouble()),
-                co: 10,
-                damChu: true,
+              pw.SizedBox(
+                width: 54,
+                child: pw.Text(
+                  dinhDangTienPhieu(dong.$2),
+                  textAlign: pw.TextAlign.right,
+                  style: const pw.TextStyle(fontSize: 8.5),
+                ),
               ),
             ],
           ),
-          if (giaoDich.loai == 'BAN' && giaoDich.khachDua != null) ...[
-            pw.Row(
-              children: [
-                pw.Expanded(child: dongTrai('placeno / paid CZK', co: 9)),
-                dongTrai(
-                  dinhDangTienPhieu(giaoDich.khachDua!.toDouble()),
-                  co: 9,
-                ),
-              ],
+        pw.Divider(thickness: 0.5),
+        pw.Row(
+          children: [
+            pw.Expanded(
+              child: dongTrai('čistá částka / net amount CZK', co: 9),
             ),
-            pw.Row(
-              children: [
-                pw.Expanded(child: dongTrai('vráceno / change CZK', co: 9)),
-                dongTrai(dinhDangTienPhieu(giaoDich.traLai.toDouble()), co: 9),
-              ],
+            dongTrai(
+              dinhDangTienPhieu(giaoDich.tongKc.toDouble()),
+              co: 10,
+              damChu: true,
             ),
           ],
-          // Thông tin khách (giao dịch lớn) — chỉ in khi đã ghi.
-          if (giaoDich.tenKhach.isNotEmpty) ...[
-            pw.SizedBox(height: 6),
-            dongTrai('Zákazník / Customer: ${giaoDich.tenKhach}'),
-            if (giaoDich.loaiGiayTo.isNotEmpty)
-              dongTrai('Druh dokladu / ID type: ${giaoDich.loaiGiayTo}'),
-            if (giaoDich.soGiayTo.isNotEmpty)
-              dongTrai('Číslo dokladu / ID No.: ${giaoDich.soGiayTo}'),
-            if (giaoDich.hanGiayTo.isNotEmpty)
-              dongTrai('Platnost / Expiry: ${giaoDich.hanGiayTo}'),
-            if (giaoDich.quocGia.isNotEmpty)
-              dongTrai('Stát / Country: ${giaoDich.quocGia}'),
-          ],
-          pw.SizedBox(height: 10),
-          dongGiua('Provozní doba / business hours:'),
-          if (tt.gioMoCua.isNotEmpty) dongGiua(tt.gioMoCua),
-          if (tt.email.isNotEmpty) dongGiua('e-mail: ${tt.email}'),
-          if (tt.dienThoai.isNotEmpty) dongGiua('tel.: ${tt.dienThoai}'),
-          pw.SizedBox(height: 6),
-          doanVan(_khieuNaiSec),
-          doanVan(_khieuNaiAnh),
-          pw.SizedBox(height: 4),
-          for (final muc in _dieuKhoanSec) doanVan(muc),
-          dongGiua('Více na webu: www.cnb.cz/exchange', co: 8),
-          pw.SizedBox(height: 4),
-          for (final muc in _dieuKhoanAnh) doanVan(muc),
-          dongGiua('More on the website: www.cnb.cz/exchange', co: 8),
-          pw.SizedBox(height: 10),
-          dongTrai('vystavil / cashier: ${giaoDich.nhanVien}', co: 9),
+        ),
+        if (giaoDich.loai == 'BAN' && giaoDich.khachDua != null) ...[
+          pw.Row(
+            children: [
+              pw.Expanded(child: dongTrai('placeno / paid CZK', co: 9)),
+              dongTrai(dinhDangTienPhieu(giaoDich.khachDua!.toDouble()), co: 9),
+            ],
+          ),
+          pw.Row(
+            children: [
+              pw.Expanded(child: dongTrai('vráceno / change CZK', co: 9)),
+              dongTrai(dinhDangTienPhieu(giaoDich.traLai.toDouble()), co: 9),
+            ],
+          ),
         ],
-      ),
+        // Thông tin khách (giao dịch lớn) — chỉ in khi đã ghi.
+        if (giaoDich.tenKhach.isNotEmpty) ...[
+          pw.SizedBox(height: 6),
+          dongTrai('Zákazník / Customer: ${giaoDich.tenKhach}'),
+          if (giaoDich.loaiGiayTo.isNotEmpty)
+            dongTrai('Druh dokladu / ID type: ${giaoDich.loaiGiayTo}'),
+          if (giaoDich.soGiayTo.isNotEmpty)
+            dongTrai('Číslo dokladu / ID No.: ${giaoDich.soGiayTo}'),
+          if (giaoDich.hanGiayTo.isNotEmpty)
+            dongTrai('Platnost / Expiry: ${giaoDich.hanGiayTo}'),
+          if (giaoDich.quocGia.isNotEmpty)
+            dongTrai('Stát / Country: ${giaoDich.quocGia}'),
+        ],
+        pw.SizedBox(height: 10),
+        dongGiua('Provozní doba / business hours:'),
+        if (tt.gioMoCua.isNotEmpty) dongGiua(tt.gioMoCua),
+        if (tt.email.isNotEmpty) dongGiua('e-mail: ${tt.email}'),
+        if (tt.dienThoai.isNotEmpty) dongGiua('tel.: ${tt.dienThoai}'),
+        pw.SizedBox(height: 6),
+        doanVan(_khieuNaiSec),
+        doanVan(_khieuNaiAnh),
+        pw.SizedBox(height: 4),
+        for (final muc in _dieuKhoanSec) doanVan(muc),
+        dongGiua('Více na webu: www.cnb.cz/exchange', co: 8),
+        pw.SizedBox(height: 4),
+        for (final muc in _dieuKhoanAnh) doanVan(muc),
+        dongGiua('More on the website: www.cnb.cz/exchange', co: 8),
+        pw.SizedBox(height: 10),
+        dongTrai('vystavil / cashier: ${tenCashier(duLieu, giaoDich)}', co: 9),
+        // Đẩy giấy thêm 1 đoạn để xé phiếu không mất dòng cuối.
+        pw.SizedBox(height: 24),
+      ],
     ),
   );
   return doc.save();

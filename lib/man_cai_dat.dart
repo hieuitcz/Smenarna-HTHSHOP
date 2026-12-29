@@ -257,8 +257,12 @@ class _ManCaiDatState extends State<ManCaiDat> {
                 ),
                 const SizedBox(height: 10),
                 SheetField(
-                  label: 'Tên nhân viên đang làm',
+                  label: 'Tên nhân viên đang làm (in ở dòng cashier)',
                   controller: _nhanVien,
+                  // Tự lưu ngay khi gõ: trước đây chỉ lưu khi bấm
+                  // nút "Lưu tên cửa hàng" nên nhập tên xong in
+                  // phiếu vẫn trống tên người đổi.
+                  onChanged: (ten) => _dk.luuNhanVien(ten),
                 ),
                 const SizedBox(height: 12),
                 PrimaryButton(
