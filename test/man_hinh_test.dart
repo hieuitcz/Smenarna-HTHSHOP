@@ -6,6 +6,7 @@ import 'dart:ui';
 import 'package:flutter_test/flutter_test.dart';
 import 'dart:io';
 
+import 'package:doi_tien_bang_gia/bang_gia_gdi.dart';
 import 'package:doi_tien_bang_gia/chieu_bang_gia.dart';
 import 'package:doi_tien_bang_gia/man_hinh_win32.dart';
 
@@ -68,8 +69,10 @@ void main() {
   });
 
   test('moTaKhung in số thật cho log', () {
-    expect(moTaKhung(const Rect.fromLTWH(-1366, 0, 1366, 768)),
-        '(-1366,0 1366x768)');
+    expect(
+      moTaKhung(const Rect.fromLTWH(-1366, 0, 1366, 768)),
+      '(-1366,0 1366x768)',
+    );
     expect(moTaKhung(null), 'null');
   });
 
@@ -93,5 +96,18 @@ void main() {
     expect(co['DISPLAY_DEVICE'], 840);
     expect(co['DEVMODE'], 220);
     expect(co['RECT'], 16);
+  });
+  test('khung vẽ GDI 16:9 căn giữa trong cửa sổ tivi', () {
+    // Xiaomi 1366x767: vừa ngang, thừa dọc ít.
+    final khung = khungVe16x9(1366, 767);
+    expect(khung.width, closeTo(1363.5, 0.1));
+    expect(khung.height, closeTo(767, 0.1));
+    expect(khung.left, closeTo(1.25, 0.1));
+    // Màn 4:3: thừa dọc, căn giữa.
+    final khung43 = khungVe16x9(1024, 768);
+    expect(khung43.width, 1024);
+    expect(khung43.height, 576);
+    expect(khung43.top, 96);
+    expect(khungVe16x9(0, 0), Rect.zero);
   });
 }

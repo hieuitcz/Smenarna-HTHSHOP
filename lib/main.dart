@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'bang_gia_gdi.dart';
 import 'cap_nhat.dart';
 import 'chieu_bang_gia.dart';
 import 'co_cua_so.dart';
@@ -76,10 +77,14 @@ void main(List<String> thamSo) async {
       ghiLog(chiTiet.exception, chiTiet.stack);
       FlutterError.presentError(chiTiet);
     };
-    // Đặt cửa sổ sang tivi TRƯỚC khung hình đầu, đúng trình tự
-    // Slide Bảng Giá 1.0.21 (enterPresentMode trước runApp).
-    // Trước đây runApp vẽ ở màn chính rồi 600ms sau mới dời:
-    // trên Xiaomi bảng hiện vài giây rồi đen xì (1.0.18–1.0.20).
+    // Vẽ bảng bằng Win32/GDI gốc, không dùng bề mặt Flutter:
+    // máy GoPOS + Xiaomi đen xì ở mọi bản Flutter 1.0.16–1.0.21
+    // dù cửa sổ đúng khung, tiến trình không crash. GDI lỗi thì
+    // mới dự phòng đường Flutter cũ ở dưới.
+    if (Platform.isWindows && duongDan.isNotEmpty) {
+      final daChayGdi = await chayBangGiaGdi(duongDan, manChieu);
+      if (daChayGdi) exit(0);
+    }
     Rect? khungDich;
     try {
       khungDich = await datCuaSoBangGia(manChieu);
