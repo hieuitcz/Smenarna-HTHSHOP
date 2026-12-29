@@ -367,6 +367,14 @@ class _ManCaiDatState extends State<ManCaiDat> {
                             soChon > cacMan.length)
                         ? 'auto'
                         : _manChieu;
+                    // Chuẩn hoá luôn trạng thái: trước đây UI hiện
+                    // Tự động nhưng _manChieu vẫn '3', bấm Lưu lại
+                    // ghi '3' vào dữ liệu (log manChieu=3).
+                    if (chonHienTai != _manChieu) {
+                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                        if (mounted) setState(() => _manChieu = chonHienTai);
+                      });
+                    }
                     final dong = cacMan.isEmpty
                         ? 'Chẩn đoán: chưa đọc được màn hình.'
                         : [

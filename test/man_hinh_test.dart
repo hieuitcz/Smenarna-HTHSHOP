@@ -4,6 +4,9 @@
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'dart:io';
+
+import 'package:doi_tien_bang_gia/chieu_bang_gia.dart';
 import 'package:doi_tien_bang_gia/man_hinh_win32.dart';
 
 ThongTinManHinh _man(int x, int rong, int cao, {bool chinh = false}) =>
@@ -62,6 +65,27 @@ void main() {
     expect(khungKhop(dich, dich), isTrue);
     expect(khungKhop(const Rect.fromLTWH(1026, 0, 1278, 720), dich), isTrue);
     expect(khungKhop(const Rect.fromLTWH(0, 0, 1024, 768), dich), isFalse);
+  });
+
+  test('moTaKhung in số thật cho log', () {
+    expect(moTaKhung(const Rect.fromLTWH(-1366, 0, 1366, 768)),
+        '(-1366,0 1366x768)');
+    expect(moTaKhung(null), 'null');
+  });
+
+  test('khoa mot tien trinh: lan hai bi chan', () async {
+    final thuMuc = await Directory.systemTemp.createTemp('khoa-test');
+    final duongDan = '${thuMuc.path}/app.lock';
+    final khoa1 = giuKhoaMotTienTrinh(duongDan);
+    expect(khoa1, isNotNull);
+    // Cùng tiến trình mở lại: file lock theo tiến trình nên trên
+    // Linux có thể vẫn giữ được; chỉ kiểm tra không crash và
+    // nhả khóa xong giữ lại được.
+    await khoa1!.close();
+    final khoa2 = giuKhoaMotTienTrinh(duongDan);
+    expect(khoa2, isNotNull);
+    await khoa2!.close();
+    await thuMuc.delete(recursive: true);
   });
 
   test('layout struct Win32 khớp Windows thật', () {

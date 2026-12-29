@@ -37,6 +37,39 @@ void ghiLogBangGia(String duongDanDuLieu, String dong) {
   } catch (_) {}
 }
 
+/// In khung cửa sổ dạng số thật cho log (Rect.toString() trên máy
+/// thật ra "Instance of 'Rect'" — log Xiaomi 29.12.2026).
+String moTaKhung(Rect? khung) => khung == null
+    ? 'null'
+    : '(${khung.left.round()},${khung.top.round()} '
+        '${khung.width.round()}x${khung.height.round()})';
+
+/// Khóa 1 tiến trình duy nhất bằng file lock của hệ điều hành:
+/// giữ được khóa thì trả handle (phải giữ suốt đời tiến trình),
+/// tiến trình khác đang giữ thì trả null. Khóa tự nhả khi tiến
+/// trình chết, không kẹt khóa cũ. Chặn 2 app chính chạy trùng
+/// (khởi động cùng Windows + mở tay) cùng mở bảng giá tranh nhau
+/// 1 màn tivi — log Xiaomi mở lại sau 21s mà bộ đếm vẫn (lan 0),
+/// không có dòng thoát ở giữa: dấu hiệu tiến trình thứ hai mở.
+RandomAccessFile? giuKhoaMotTienTrinh(String duongDanKhoa) {
+  try {
+    final tep = File(duongDanKhoa);
+    tep.parent.createSync(recursive: true);
+    final handle = tep.openSync(mode: FileMode.append);
+    try {
+      handle.lockSync(FileLock.exclusive);
+    } catch (_) {
+      handle.closeSync();
+      return null;
+    }
+    handle.writeStringSync('$pid\n');
+    handle.flushSync();
+    return handle;
+  } catch (_) {
+    return null;
+  }
+}
+
 /// Điều khiển tiến trình chiếu bảng giá từ màn chính.
 class DieuKhienChieu {
   Process? _tienTrinh;
@@ -47,10 +80,27 @@ class DieuKhienChieu {
   bool get dangChieu => _muonChieu;
 
   /// Mở cửa sổ bảng giá (đang mở rồi thì thôi). Trả lỗi hoặc null.
-  Future<String?> bat(String duongDanDuLieu) async {
-    _muonChieu = true;
+  Future<String?> bat(String duongDanDuLieu, {String lyDo = 'nut-bam'}) async {
     _duongDan = duongDanDuLieu;
+    if (_tienTrinh != null && _muonChieu) {
+      // Đang chiếu rồi: không mở thêm, không đặt lại bộ đếm.
+      ghiLogBangGia(
+        _duongDan,
+        'Bat bang gia khi dang chieu (lyDo=$lyDo), bo qua',
+      );
+      return null;
+    }
+    if (_tienTrinh != null) {
+      // Vừa bấm tắt, tiến trình cũ chưa thoát hẳn: chờ thoát rồi
+      // mới mở, không để 2 cửa sổ bảng giá tranh nhau.
+      try {
+        await _tienTrinh!.exitCode.timeout(const Duration(seconds: 3));
+      } catch (_) {}
+      _tienTrinh = null;
+    }
+    _muonChieu = true;
     _soLanMoLai = 0;
+    ghiLogBangGia(_duongDan, 'Bat bang gia lyDo=$lyDo pid=$pid');
     return _mo();
   }
 
@@ -63,18 +113,23 @@ class DieuKhienChieu {
       ]);
       _tienTrinh = tienTrinh;
       final lucMo = DateTime.now();
-      ghiLogBangGia(_duongDan, 'Mo tien trinh bang gia (lan $_soLanMoLai)');
+      ghiLogBangGia(
+        _duongDan,
+        'Mo tien trinh bang gia (lan $_soLanMoLai) pidCon=${tienTrinh.pid}',
+      );
       unawaited(
         tienTrinh.exitCode.then((maThoat) async {
-          if (!identical(_tienTrinh, tienTrinh)) return;
-          _tienTrinh = null;
+          // Luôn ghi log thoát kể cả khi bấm tắt tay (trước đây
+          // tat() xoá handle nên thoát không có dòng nào trong log).
+          final laTienTrinhHienTai = identical(_tienTrinh, tienTrinh);
+          if (laTienTrinhHienTai) _tienTrinh = null;
           final songGiay = DateTime.now().difference(lucMo).inSeconds;
           ghiLogBangGia(
             _duongDan,
             'Tien trinh bang gia thoat ma=$maThoat sau ${songGiay}s, '
             'muonChieu=$_muonChieu, daMoLai=$_soLanMoLai',
           );
-          if (!_muonChieu) return;
+          if (!laTienTrinhHienTai || !_muonChieu) return;
           // Sống lâu (>60s) rồi mới chết: crash thật hiếm, đặt lại
           // bộ đếm. Chết nhanh lặp lại: chờ giãn dần 2/5/10/20/30s,
           // tối đa 5 lần — không mở lại dồn dập gây hiện-tắt-hiện.
@@ -100,8 +155,13 @@ class DieuKhienChieu {
   /// Tắt cửa sổ bảng giá.
   void tat() {
     _muonChieu = false;
+    if (_tienTrinh != null) {
+      ghiLogBangGia(_duongDan, 'Tat bang gia (nut bam) pid=$pid');
+    }
     _tienTrinh?.kill();
-    _tienTrinh = null;
+    // Không xoá _tienTrinh ở đây: exitCode sẽ ghi log thoát rồi
+    // mới xoá; bat() ngay sau đó thấy còn tiến trình thì chờ
+    // thoát hẳn mới mở lại, tránh 2 cửa sổ bảng giá cùng lúc.
   }
 }
 
@@ -236,7 +296,8 @@ class _ManBangGiaState extends State<ManBangGia> {
       final thucTe = await docKhungCuaSo();
       ghiLogBangGia(
         widget.duongDanDuLieu,
-        'Dat cua so: dich=$_khungDich thucTe=$thucTe '
+        'Dat cua so: dich=${moTaKhung(_khungDich)} '
+        'thucTe=${moTaKhung(thucTe)} '
         'manChieu=${widget.manChieu}',
       );
     });
@@ -259,7 +320,7 @@ class _ManBangGiaState extends State<ManBangGia> {
       ghiLogBangGia(
         widget.duongDanDuLieu,
         'Watchdog sua khung lan $_soLanSuaKhung: '
-        'thucTe=$hienTai dich=$_khungDich',
+        'thucTe=${moTaKhung(hienTai)} dich=${moTaKhung(_khungDich)}',
       );
       await doiCuaSoToiKhung(_khungDich!);
       if (_soLanSuaKhung >= 3) {

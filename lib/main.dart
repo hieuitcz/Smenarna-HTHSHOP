@@ -42,6 +42,22 @@ void main(List<String> thamSo) async {
       manChieu = duLieu.bangGia.manChieu;
       if (duongDan.isEmpty) duongDan = (await kho.tepDuLieu).path;
     } catch (_) {}
+    // Chỉ 1 cửa sổ bảng giá duy nhất: tiến trình bảng giá thứ hai
+    // (app chính chạy trùng mở thêm) tự thoát ngay, không tranh
+    // màn tivi gây hiện-chớp-tắt.
+    if (duongDan.isNotEmpty) {
+      final khoaBangGia = giuKhoaMotTienTrinh(
+        '${File(duongDan).parent.path}/bang-gia.lock',
+      );
+      if (khoaBangGia == null) {
+        ghiLogBangGia(
+          duongDan,
+          'Tien trinh bang gia thu hai tu thoat (pid=$pid), '
+          'da co cua so bang gia dang chieu',
+        );
+        exit(0);
+      }
+    }
     // Ghi log lỗi tiến trình phụ cạnh file dữ liệu: hiện 1-2 giây
     // rồi đen (Xiaomi 29.12.2026) mà crash thì còn dấu vết.
     void ghiLog(Object loi, StackTrace? vet) {
@@ -69,6 +85,18 @@ void main(List<String> thamSo) async {
     return;
   }
   final kho = KhoDuLieu();
+  // Chỉ 1 app chính duy nhất: khởi động cùng Windows + mở tay
+  // chạy 2 app thì app thứ hai tự thoát (2 app cùng tự chiếu
+  // bảng giá tranh nhau 1 tivi — log Xiaomi 29.12.2026 mở lại
+  // sau 21 giây, bộ đếm vẫn lan 0, không dòng thoát ở giữa).
+  try {
+    final tep = await kho.tepDuLieu;
+    final khoaApp = giuKhoaMotTienTrinh('${tep.parent.path}/app.lock');
+    if (khoaApp == null) {
+      ghiLogBangGia(tep.path, 'App chinh thu hai tu thoat (pid=$pid)');
+      exit(0);
+    }
+  } catch (_) {}
   final dieuKhien = DieuKhien(kho: kho);
   await dieuKhien.tai();
   // Đọc cỡ màn hình trước để cửa sổ mở lên đã vừa màn hình
@@ -79,7 +107,7 @@ void main(List<String> thamSo) async {
   // Cài đặt bật "tự chiếu khi mở app" thì mở luôn bảng giá tivi.
   if (dieuKhien.duLieu.bangGia.tuDongChieu) {
     final tep = await kho.tepDuLieu;
-    await dieuKhien.chieu.bat(tep.path);
+    await dieuKhien.chieu.bat(tep.path, lyDo: 'tu-dong-khi-mo-app');
   }
 }
 
